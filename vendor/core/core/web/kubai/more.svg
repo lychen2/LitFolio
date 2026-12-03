@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
-  <circle cx="4.5" cy="12" r="1.8" fill="var(--kubai-line, #36445e)"/>
-  <circle cx="12" cy="12" r="1.8" fill="var(--kubai-line, #36445e)"/>
-  <circle cx="19.5" cy="12" r="1.8" fill="var(--kubai-line, #36445e)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="24" height="24"><path d="M1 8C1 5.791 2.791 4 5 4L11 4C13.209 4 15 5.791 15 8L15 8C15 10.209 13.209 12 11 12L5 12C2.791 12 1 10.209 1 8Z" fill="var(--kubai-solid-body, #acbfd7)"/><path d="M4 8A1 1 0 1 1 6 8A1 1 0 1 1 4 8Z" fill="var(--kubai-solid-accent, #495c7a)"/><path d="M7 8A1 1 0 1 1 9 8A1 1 0 1 1 7 8Z" fill="var(--kubai-solid-accent, #495c7a)"/><path d="M10 8A1 1 0 1 1 12 8A1 1 0 1 1 10 8Z" fill="var(--kubai-solid-accent, #495c7a)"/></svg>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useLayoutEffect, useId, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +9,8 @@ import type { TKey } from "@/i18n/dict";
 import { visibleNavigation } from "@/lib/navigationRegistry";
 import { useEnabledPluginIds } from "@/host/PluginSlot";
 import { useDialogKeyboard } from "./useDialogKeyboard";
+import { prefersReducedMotion, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
+import { useFlipList } from "@/hooks/useFlipList";
 
 interface CommandItem {
   id: string;
@@ -33,7 +35,38 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 }
 
 function OpenCommandPalette({ onClose }: { onClose: () => void }) {
-  const dialog = useDialogKeyboard(onClose);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const closingRef = useRef(false);
+  const dialog = useDialogKeyboard(() => requestClose());
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const panel = dialog.ref.current;
+    const backdrop = backdropRef.current;
+    if (!panel || typeof panel.animate !== "function") {
+      onClose();
+      return;
+    }
+    const reduced = prefersReducedMotion();
+    const duration = reduced ? 130 : 150;
+    backdrop?.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration,
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    const anim = panel.animate(
+      reduced
+        ? [{ opacity: 1 }, { opacity: 0 }]
+        : [
+            { opacity: 1, transform: "scale(1) translate3d(0, 0, 0)" },
+            { opacity: 0, transform: "scale(0.96) translate3d(0, -4px, 0)" },
+          ],
+      { duration, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" },
+    );
+    anim.onfinish = () => onClose();
+    anim.oncancel = () => onClose();
+  }, [dialog.ref, onClose]);
+
   const t = useT();
   const navigate = useNavigate();
   const { data: enabled } = useEnabledPluginIds();
@@ -42,6 +75,7 @@ function OpenCommandPalette({ onClose }: { onClose: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const hintsId = `${listId}-hints`;
   const titleMatch = useMemo(() => {
@@ -156,6 +190,18 @@ function OpenCommandPalette({ onClose }: { onClose: () => void }) {
   const selectedItem = flatList[selectedIdx];
   const activeOptionId = selectedItem ? `${listId}-option-${selectedIdx}` : undefined;
 
+  const spotlightRef = useSlidingIndicator(listboxRef, {
+    activeSelector: '[role="option"][aria-selected="true"]',
+    activeKey: selectedItem?.id ?? null,
+    axis: "y",
+    durationMs: 150,
+    squash: 0.08,
+  });
+  useFlipList(listboxRef, flatList.map((item) => item.id).join("|"), {
+    durationMs: 200,
+    animateInsert: false,
+  });
+
   useLayoutEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
@@ -189,7 +235,11 @@ function OpenCommandPalette({ onClose }: { onClose: () => void }) {
   let globalIdx = 0;
 
   return (
-    <div className="litera-modal-backdrop fixed inset-0 z-50 flex items-start justify-center bg-litera-ink/50 pt-[15vh] backdrop-blur-sm" onClick={onClose}>
+    <div
+      ref={backdropRef}
+      className="litera-modal-backdrop fixed inset-0 z-50 flex items-start justify-center bg-litera-ink/50 pt-[15vh]"
+      onClick={requestClose}
+    >
       <div
         {...dialog}
         aria-label={t("palette.title")}
@@ -237,11 +287,12 @@ function OpenCommandPalette({ onClose }: { onClose: () => void }) {
 
         {/* Results */}
         <div ref={listRef} className="max-h-[50vh] overflow-auto py-2">
-          <div id={listId} role="listbox" aria-label={t("palette.results")}>
+          <div ref={listboxRef} id={listId} role="listbox" aria-label={t("palette.results")} className="relative">
+            <span ref={spotlightRef} aria-hidden="true" className="litera-spotlight" />
             {Array.from(grouped.entries()).map(([category, items]) => {
               const labelId = `${listId}-group-${category}`;
               return (
-                <div key={category} role="group" aria-labelledby={labelId} className="mb-2">
+                <div key={category} role="group" aria-labelledby={labelId} className="relative z-[1] mb-2">
                   <div id={labelId} className="litera-section-label px-4 py-1.5">
                     {t(categoryLabels[category])}
                     <span className="ml-2 font-normal tabular-nums">{items.length}</span>
@@ -254,13 +305,14 @@ function OpenCommandPalette({ onClose }: { onClose: () => void }) {
                       <div
                         key={item.id}
                         id={`${listId}-option-${idx}`}
+                        data-flip-key={item.id}
                         role="option"
                         aria-selected={selected}
                         className={
-                          "mx-2 flex cursor-pointer items-center gap-2.5 rounded-lg px-3.5 py-2 text-sm transition-colors " +
+                          "relative z-[1] mx-2 flex cursor-pointer items-center gap-2.5 rounded-lg px-3.5 py-2 text-sm transition-colors " +
                           (selected
-                            ? "bg-litera-accent/16 font-medium text-litera-accent ring-1 ring-litera-accent/25"
-                            : "text-litera-text hover:bg-litera-surface2")
+                            ? "font-medium text-litera-accent"
+                            : "text-litera-text hover:bg-litera-surface2/60")
                         }
                         onClick={() => execute(item)}
                         onMouseMove={() => setSelectedId(item.id)}

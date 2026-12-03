@@ -364,8 +364,11 @@ async fn chat_error(base_url: &str) -> String {
 fn profile(base_url: &str) -> LlmProfile {
     LlmProfile {
         name: "test".into(),
+        provider: crate::ai::profile::LlmProvider::Openai,
         base_url: base_url.into(),
         api_key: String::new(),
+        acp_command: None,
+        acp_args: Vec::new(),
         chat_model: "test-model".into(),
         embed_model: None,
         max_tokens: 128,

@@ -1,9 +1,11 @@
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Inbox } from "@/components/icons";
 import { ChoiceButton } from "@/components/ChoiceButton";
 import { PageHeader } from "@/components/PageHeader";
 import { PageToolbar } from "@/components/PageToolbar";
 import { CoreFrame } from "@/features/reader/CoreFrame";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useT } from "@/i18n/I18nProvider";
 import { extractIdentifier } from "@/lib/identifier";
 import { ArxivDoiTab } from "./import/ArxivDoiTab";
@@ -37,7 +39,20 @@ export function ImportPage() {
     : requestedTab === "arxiv_doi" || link || fromFeedItem || candidate ? "arxiv_doi"
     : isAndroid ? "pdf" : "paper";
 
+  const [direction, setDirection] = useState<"left" | "right" | undefined>(undefined);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useSlidingIndicator(tabListRef, {
+    activeSelector: '.litera-tab[aria-pressed="true"]',
+    activeKey: tab,
+    axis: "x",
+    durationMs: 220,
+    squash: 0.14,
+  });
+
   function setTab(nextTab: (typeof TABS)[number][0]) {
+    const prevIdx = TABS.findIndex(([id]) => id === tab);
+    const nextIdx = TABS.findIndex(([id]) => id === nextTab);
+    if (prevIdx !== nextIdx) setDirection(nextIdx > prevIdx ? "right" : "left");
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.set("tab", nextTab);
@@ -51,7 +66,8 @@ export function ImportPage() {
       <PageToolbar>
         <details key={tab} open={tab === "paper" ? undefined : true}>
           <summary className="w-fit cursor-pointer text-sm text-litera-mute">{t("import.advanced")}</summary>
-          <div className="litera-tab-list mt-2 flex-wrap" role="group" aria-label={t("import.advanced")}>
+          <div ref={tabListRef} className="litera-tab-list litera-tab-list-animated mt-2 flex-wrap" role="group" aria-label={t("import.advanced")}>
+            <span ref={indicatorRef} aria-hidden="true" className="litera-tab-indicator" />
             {TABS.map(([id, label]) => (
               <ChoiceButton key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
                 {t(label)}
@@ -63,7 +79,7 @@ export function ImportPage() {
       {tab === "arxiv_doi" && <ImportSourceBanner source={source} />}
       <div className="min-h-0 flex-1 overflow-hidden">
         {tab === "paper" ? <CoreFrame showImport /> : (
-          <div className="h-full overflow-auto px-[var(--litera-page-inset)] py-4">
+          <div key={tab} data-direction={direction} className="litera-tab-panel h-full overflow-auto px-[var(--litera-page-inset)] py-4">
             {tab === "pdf" ? <PdfTab allowFolderImport={!isAndroid} /> : (
               <ArxivDoiTab key={JSON.stringify([fromFeedItem, candidate, link])} source={source} />
             )}

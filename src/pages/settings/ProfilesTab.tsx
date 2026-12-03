@@ -2,10 +2,25 @@ import { Plus } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { type LlmConfig, type LlmProfile } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import { ACP_TEMPLATES } from "./acpPresets";
 import { ProfileCard } from "./ProfileCard";
 import { TaskAssignmentsPanel } from "./TaskAssignmentsPanel";
 
-const PRESETS: { label: string; profile: Partial<LlmProfile> }[] = [
+const PRESETS: { label: string; name?: string; profile: Partial<LlmProfile> }[] = [
+  ...ACP_TEMPLATES.map((tpl) => ({
+    label: tpl.label,
+    name: tpl.profileName,
+    profile: {
+      provider: "acp" as const,
+      base_url: "",
+      api_key: "",
+      acp_command: tpl.command,
+      acp_args: tpl.args,
+      chat_model: tpl.defaultModel,
+      embed_model: null,
+      thinking_format: "omit" as const,
+    },
+  })),
   { label: "Ollama (MiniLM)", profile: { base_url: "http://localhost:11434/v1", chat_model: "qwen2.5:7b", embed_model: "all-minilm", api_key: "ollama" } },
   { label: "OpenAI", profile: { base_url: "https://api.openai.com/v1", chat_model: "gpt-4o-mini", embed_model: "text-embedding-3-small" } },
   { label: "DeepSeek", profile: { base_url: "https://api.deepseek.com/v1", chat_model: "deepseek-chat", embed_model: "all-MiniLM-L6-v2" } },
@@ -35,7 +50,7 @@ export function ProfilesTab({
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {PRESETS.map((preset) => (
-          <Button key={preset.label} size="sm" onClick={() => onUpsert(blankProfile(preset.profile))}>
+          <Button key={preset.label} size="sm" onClick={() => onUpsert(blankProfile(preset.profile, preset.name))}>
             <Plus className="h-3.5 w-3.5" /> {preset.label}
           </Button>
         ))}
@@ -81,17 +96,21 @@ export function ProfilesTab({
   );
 }
 
-function blankProfile(preset?: Partial<LlmProfile>): LlmProfile {
+function blankProfile(preset?: Partial<LlmProfile>, presetName?: string): LlmProfile {
+  const provider = preset?.provider ?? "openai";
   return {
-    name: preset?.chat_model ? `${preset.chat_model}` : "new",
-    base_url: preset?.base_url ?? "https://api.openai.com/v1",
+    name: presetName ?? (preset?.chat_model ? `${preset.chat_model}` : "new"),
+    provider,
+    base_url: preset?.base_url ?? (provider === "acp" ? "" : "https://api.openai.com/v1"),
     api_key: preset?.api_key ?? "",
-    chat_model: preset?.chat_model ?? "gpt-4o-mini",
+    acp_command: preset?.acp_command !== undefined ? preset.acp_command : (provider === "acp" ? "agy" : null),
+    acp_args: preset?.acp_args ?? (provider === "acp" ? ["acp"] : []),
+    chat_model: preset?.chat_model ?? (provider === "acp" ? "gemini-4-neon-high" : "gpt-4o-mini"),
     embed_model: preset?.embed_model !== undefined ? preset.embed_model : "all-MiniLM-L6-v2",
     max_tokens: 1024,
     temperature: 0.3,
     thinking_mode: "auto",
-    thinking_format: "auto",
+    thinking_format: preset?.thinking_format ?? (provider === "acp" ? "omit" : "auto"),
     reasoning_effort: "auto",
   };
 }

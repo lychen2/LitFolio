@@ -103,7 +103,10 @@ mod tests {
         let profile = LlmProfile {
             base_url: format!("http://{}/v1", listener.local_addr().unwrap()),
             name: "test".into(),
+            provider: Default::default(),
             api_key: String::new(),
+            acp_command: None,
+            acp_args: Vec::new(),
             chat_model: "fixture".into(),
             embed_model: None,
             max_tokens: 1024,

@@ -45,9 +45,40 @@ describe("api schema parsers", () => {
     const parsed = parseLlmConfig(config);
     expect(parsed.task_assignments.tldr?.profile).toBe("default");
     expect(parsed.obsidian).toEqual({ vault_dir: "", folder: "Papers" });
-    expect(parsed.profiles[0]).toMatchObject({ thinking_mode: "auto", thinking_format: "auto", reasoning_effort: "auto" });
-    const explicit = { ...validProfile(), thinking_mode: "enabled", thinking_format: "reasoning_effort", reasoning_effort: "high" };
+    expect(parsed.profiles[0]).toMatchObject({
+      provider: "openai",
+      acp_command: null,
+      acp_args: [],
+      thinking_mode: "auto",
+      thinking_format: "auto",
+      reasoning_effort: "auto",
+    });
+    const explicit = {
+      ...validProfile(),
+      provider: "openai" as const,
+      acp_command: null,
+      acp_args: [] as string[],
+      thinking_mode: "enabled" as const,
+      thinking_format: "reasoning_effort" as const,
+      reasoning_effort: "high" as const,
+    };
     expect(parseLlmConfig({ ...config, profiles: [explicit] }).profiles[0]).toEqual(explicit);
+    const acp = {
+      ...validProfile(),
+      provider: "acp" as const,
+      base_url: "",
+      api_key: "",
+      acp_command: "agy",
+      acp_args: ["acp"],
+      thinking_mode: "auto" as const,
+      thinking_format: "omit" as const,
+      reasoning_effort: "low" as const,
+    };
+    expect(parseLlmConfig({ ...config, profiles: [acp] }).profiles[0]).toEqual(acp);
+    expect(() => parseLlmConfig({ ...config, profiles: [{ ...explicit, provider: "invalid" }] }))
+      .toThrow("LlmConfig.profiles[0].provider");
+    expect(() => parseLlmConfig({ ...config, profiles: [{ ...explicit, acp_args: [123] }] }))
+      .toThrow("LlmConfig.profiles[0].acp_args");
     for (const key of ["thinking_mode", "thinking_format", "reasoning_effort"]) {
       expect(() => parseLlmConfig({ ...config, profiles: [{ ...explicit, [key]: "invalid" }] }))
         .toThrow(`LlmConfig.profiles[0].${key}`);

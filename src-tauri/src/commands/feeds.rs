@@ -176,6 +176,7 @@ pub async fn feed_items_list(
     state: State<'_, Arc<AppState>>,
     feed_id: Option<i64>,
     only_unread: Option<bool>,
+    include_non_research: Option<bool>,
     keyword: Option<String>,
     sort: Option<FeedItemSort>,
     limit: Option<i64>,
@@ -187,6 +188,7 @@ pub async fn feed_items_list(
         .list_items(
             feed_id,
             only_unread.unwrap_or(false),
+            include_non_research.unwrap_or(false),
             keyword.as_deref(),
             sort.unwrap_or_default(),
             limit,

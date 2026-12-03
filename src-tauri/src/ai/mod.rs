@@ -1,5 +1,8 @@
 //! LLM client (OpenAI-compatible chat + embeddings) and Settings persistence.
 
+pub(crate) mod acp;
+#[cfg(not(target_os = "android"))]
+pub(crate) mod acp_bridge;
 mod client;
 pub mod json_utils;
 mod models;
@@ -21,7 +24,7 @@ pub use client::{chat_complete_for_task, chat_complete_with_task_kind, ChatMessa
 pub use models::{list_models, pull_model};
 pub use profile::{
     active_profile, active_profile_for_task, active_reading_profile, load_config, save_config,
-    LlmConfig, LlmProfile, TaskKind,
+    LlmConfig, LlmProfile, LlmProvider, TaskKind,
 };
 pub use query_expand::{expand_search_query, ExpandedQuery};
 pub use summarize::{

@@ -69,6 +69,8 @@ pub struct FeedItem {
     pub metadata: Option<PaperDraft>,
     pub metadata_source: Option<String>,
     pub metadata_checked_at: Option<i64>,
+    pub article_type: String,
+    pub article_section: Option<String>,
 }
 
 /// Parsed entry from feed-rs that the ingest layer hands to the repo.
@@ -80,6 +82,8 @@ pub struct NewFeedItem {
     pub summary: Option<String>,
     pub authors: Vec<String>,
     pub published_at: Option<i64>,
+    pub article_type: String,
+    pub article_section: Option<String>,
 }
 
 pub struct FeedRepo<'a> {
@@ -95,8 +99,8 @@ impl<'a> FeedRepo<'a> {
         let rows = sqlx::query(
             "SELECT f.id, f.url, f.title, f.description, f.etag, f.last_modified,
                     f.last_fetched_at, f.last_error, f.created_at,
-                    COUNT(i.id) AS total_items,
-                    COALESCE(SUM(CASE WHEN i.seen = 0 THEN 1 ELSE 0 END), 0) AS unread_items
+                    COALESCE(SUM(CASE WHEN i.id IS NOT NULL AND i.article_type != 'non_research' THEN 1 ELSE 0 END), 0) AS total_items,
+                    COALESCE(SUM(CASE WHEN i.id IS NOT NULL AND i.article_type != 'non_research' AND i.seen = 0 THEN 1 ELSE 0 END), 0) AS unread_items
              FROM feeds f LEFT JOIN feed_items i ON i.feed_id = f.id
              GROUP BY f.id ORDER BY f.created_at DESC",
         )

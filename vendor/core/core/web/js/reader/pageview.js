@@ -28,6 +28,8 @@
   };
   PR.openPage = function (page, blockId) {
     pvBlock = blockId || null;
+    clickPinnedBlock = pvBlock;
+    clickPinnedScrollY = window.scrollY;
     if (!PR.dockVisible("pages")) PR.openSide("pages");
     showPage(page, blockId);
   };
@@ -42,11 +44,18 @@
     return need <= 1000 ? base + "?w=1000" : need <= 1600 ? base + "?w=1600" : base;  // 1000 宽的服务端已提前生成好
   }
   let pageNodes = [], pageSource = null;
+  let lastLoadedPage = 0;
   const scroller = PR.$(".pv-scroll");
   const zoom = PR.initPageZoom({
     scroller,
-    beforeZoom: () => { panelInput = false; programmaticUntil = Date.now() + 1500; holdUntil = Date.now() + 1500; },
-    afterZoom: () => loadNearby(pvPage),
+    beforeZoom: () => {
+      panelInput = false;
+      programmaticScroll = true;
+      programmaticUntil = Date.now() + 1500;
+      holdUntil = Date.now() + 1500;
+      scheduleProgrammaticSettle();
+    },
+    afterZoom: () => { lastLoadedPage = 0; loadNearby(pvPage); },
   });
   function loadPage(n) {
     const entry = pageNodes[n - 1];
@@ -58,11 +67,16 @@
     entry.img.setAttribute("src", src);
   }
   function loadNearby(n) {
+    if (n === lastLoadedPage) return;
+    lastLoadedPage = n;
     for (let i = Math.max(1, n - 2); i <= Math.min(pages().length, n + 2); i++) loadPage(i);
   }
   function ensurePages() {
     if (pageSource === pages()) return;
     pageSource = pages();
+    lastLoadedPage = 0;
+    highlightedPages.clear();
+    highlightedKey = "";
     pageNodes = pageSource.map((p, i) => {
       const node = document.createElement("div"), img = document.createElement("img"), hl = document.createElement("div");
       node.className = "pv-page";
@@ -91,18 +105,83 @@
   function pageTop(node) {
     return node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   }
-  let panelInput = false, programmaticUntil = 0;
+
+  // Strict directional sync state:
+  // - Text pane clicks pin `clickPinnedBlock` until the user scrolls the text pane.
+  // - Programmatic scrolls in `scroller` never flip `panelInput = true` even if
+  //   frames stall or images resize while settling.
+  // - Panel-driven `window.scrollTo` sets `panelDriveUntil` so `main.js` onScroll
+  //   never bounces the highlight back to the old paragraph.
+  let panelInput = false;
+  let programmaticScroll = false;
+  let programmaticUntil = 0;
+  let lastProgrammaticTop = 0;
+  let settleTimer = null;
+  let panelDriveUntil = 0;
+  let clickPinnedBlock = null;
+  let clickPinnedScrollY = 0;
+  let highlightedKey = "";
+  const highlightedPages = new Set();
+
+  PR.isPanelDriving = () => panelInput || Date.now() < panelDriveUntil;
+
+  function scheduleProgrammaticSettle() {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      programmaticScroll = false;
+      lastProgrammaticTop = scroller.scrollTop;
+    }, 260);
+  }
+
   ["wheel", "pointerdown", "touchstart", "keydown"].forEach(type => scroller.addEventListener(type, () => {
     panelInput = true;
+    programmaticScroll = false;
+    clearTimeout(settleTimer);
+    clickPinnedBlock = null;
     holdUntil = Date.now() + 2000;
   }, { passive: true }));
-  scroller.addEventListener("scrollend", () => { programmaticUntil = 0; });
-  // Switching back to the text must immediately return control to that pane.
-  ["wheel", "pointerdown", "touchstart", "keydown"].forEach(type => document.addEventListener(type, (e) => {
+
+  scroller.addEventListener("scrollend", () => {
+    if (!panelInput) {
+      programmaticUntil = Math.max(programmaticUntil, Date.now() + 250);
+      scheduleProgrammaticSettle();
+    }
+  });
+
+  // Return control to the text pane on text-side interaction, WITHOUT clearing
+  // `holdUntil` on pointerdown (which previously allowed a throttled onScroll to
+  // overwrite the highlight right between pointerdown and click).
+  document.addEventListener("pointerdown", (e) => {
     if (e.target.closest("#pageview")) return;
     panelInput = false;
+  }, { passive: true, capture: true });
+
+  const SCROLL_KEYS = new Set(["PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End", " "]);
+  function onTextScrollIntent(e) {
+    if (e.target.closest?.("#pageview")) return;
+    if (e.type === "keydown" && !SCROLL_KEYS.has(e.key)) return;
+    panelInput = false;
     holdUntil = 0;
-  }, { passive: true, capture: true }));
+    clickPinnedBlock = null;
+  }
+  ["wheel", "touchmove", "keydown"].forEach(type =>
+    document.addEventListener(type, onTextScrollIntent, { passive: true, capture: true })
+  );
+
+  function findCenterPage(middle) {
+    let lo = 0, hi = pageNodes.length - 1, ans = pageNodes.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (pageNodes[mid].node.getBoundingClientRect().bottom > middle) {
+        ans = mid;
+        hi = mid - 1;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    return pageNodes[ans];
+  }
+
   function followPanel(entry, middle) {
     if (!PR.$(".pv-follow input").checked) return;
     const r = entry.node.getBoundingClientRect();
@@ -123,58 +202,119 @@
     if (!node) return;
     pvBlock = best;
     highlightBlock(pvPage, best);
+    panelDriveUntil = Date.now() + 450;
+    holdUntil = Date.now() + 2000;
     const rect = node.getBoundingClientRect();
     const fraction = bestBox ? Math.max(0, Math.min(1, (y - bestBox[1]) / Math.max(0.001, bestBox[3] - bestBox[1]))) : 0;
     window.scrollTo({ top: Math.max(0, window.scrollY + rect.top + fraction * rect.height - window.innerHeight * 0.3), behavior: "instant" });
   }
+
+  let scrollRaf = 0;
   scroller.addEventListener("scroll", () => {
     if (!pageNodes.length || !PR.dockVisible("pages")) return;
-    if (!panelInput && Date.now() < programmaticUntil) return;
-    // Native scrollbar drags can emit scroll without a DOM pointerdown.
-    if (Date.now() >= programmaticUntil) panelInput = true;
+    if (!panelInput) {
+      if (programmaticScroll || Date.now() < programmaticUntil) {
+        scheduleProgrammaticSettle();
+        return;
+      }
+      // Native scrollbar drags emit scroll without pointerdown inside scroller,
+      // but only treat significant displacement after settling as manual drag.
+      if (Math.abs(scroller.scrollTop - lastProgrammaticTop) < 12) return;
+      panelInput = true;
+      clickPinnedBlock = null;
+    }
     if (panelInput) holdUntil = Date.now() + 2000;
-    const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
-    const entry = pageNodes.find(p => p.node.getBoundingClientRect().bottom > middle) || pageNodes[pageNodes.length - 1];
-    pvPage = Number(entry.node.dataset.n);
-    updatePageLabel(); loadNearby(pvPage);
-    if (panelInput) followPanel(entry, middle);
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0;
+      if (!pageNodes.length || !PR.dockVisible("pages")) return;
+      const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
+      const entry = findCenterPage(middle);
+      if (!entry) return;
+      pvPage = Number(entry.node.dataset.n);
+      updatePageLabel();
+      loadNearby(pvPage);
+      if (panelInput) followPanel(entry, middle);
+    });
   }, { passive: true });
 
   function highlightBlock(page, blockId) {
-    pageNodes.forEach(p => p.hl.classList.remove("on"));
     const loc = blockId && S.layout[blockId];
-    pair(boxesOf(loc, page).length ? blockId : null);
-    pageNodes.forEach((entry, i) => {
-      const boxes = boxesOf(loc, i + 1), hl = entry.hl;
-      if (!boxes.length) return;
-      hl.replaceChildren(...boxes.map(([x0, y0, x1, y1]) => {
+    const hasBoxes = !!boxesOf(loc, page).length;
+    pair(hasBoxes ? blockId : null);
+    const nextKey = `${page}:${blockId || ""}:${hasBoxes ? 1 : 0}`;
+    if (nextKey === highlightedKey) return;
+    highlightedKey = nextKey;
+
+    const nextActive = new Set();
+    if (loc) {
+      for (const r of regionsOf(loc)) {
+        if (r && r.page >= 1 && r.page <= pageNodes.length && r.box) nextActive.add(r.page);
+      }
+    }
+    for (const oldPage of highlightedPages) {
+      if (!nextActive.has(oldPage)) {
+        const entry = pageNodes[oldPage - 1];
+        if (entry) entry.hl.classList.remove("on");
+      }
+    }
+    highlightedPages.clear();
+    for (const p of nextActive) {
+      const entry = pageNodes[p - 1];
+      if (!entry) continue;
+      const boxes = boxesOf(loc, p);
+      if (!boxes.length) continue;
+      entry.hl.replaceChildren(...boxes.map(([x0, y0, x1, y1]) => {
         const region = document.createElement("div");
         region.className = "pv-region";
-        Object.assign(region.style, { left: (x0 * 100 - 0.4) + "%", top: (y0 * 100 - 0.3) + "%", width: ((x1 - x0) * 100 + 0.8) + "%", height: ((y1 - y0) * 100 + 0.6) + "%" });
+        Object.assign(region.style, {
+          left: (x0 * 100 - 0.4) + "%",
+          top: (y0 * 100 - 0.3) + "%",
+          width: ((x1 - x0) * 100 + 0.8) + "%",
+          height: ((y1 - y0) * 100 + 0.6) + "%",
+        });
         return region;
       }));
-      hl.classList.add("on");
-    });
+      entry.hl.classList.add("on");
+      highlightedPages.add(p);
+    }
   }
 
   function showPage(page, blockId, behavior = "smooth") {
     const list = pages();
     if (!list.length) return;
-    pvPage = Math.min(list.length, Math.max(1, page));
+    const prevPage = pvPage;
+    const targetPage = Math.min(list.length, Math.max(1, page));
+    const sameTarget = targetPage === pvPage && blockId === pvBlock && pageNodes.length > 0;
+    pvPage = targetPage;
     ensurePages();
     panelInput = false;
+    programmaticScroll = true;
     programmaticUntil = Date.now() + 1500;
     const { node } = pageNodes[pvPage - 1];
-    loadNearby(pvPage); updatePageLabel();
+    loadNearby(pvPage);
+    updatePageLabel();
     highlightBlock(pvPage, blockId);
     const loc = blockId && S.layout[blockId];
-    if (boxesOf(loc, pvPage).length) {
-      const boxes = boxesOf(loc, pvPage);
+    const boxes = boxesOf(loc, pvPage);
+    let targetTop;
+    if (boxes.length) {
       const [, y0, , y1] = boxes[0];
-      scroller.scrollTo({ top: Math.max(0, pageTop(node) + ((y0 + y1) / 2) * node.offsetHeight - scroller.clientHeight / 2), behavior });
+      targetTop = Math.max(0, pageTop(node) + ((y0 + y1) / 2) * node.offsetHeight - scroller.clientHeight / 2);
     } else {
-      scroller.scrollTo({ top: Math.max(0, pageTop(node) - 18), behavior });
+      targetTop = Math.max(0, pageTop(node) - 18);
     }
+    const distance = Math.abs(scroller.scrollTop - targetTop);
+    if (sameTarget && distance < Math.max(48, scroller.clientHeight * 0.25)) {
+      lastProgrammaticTop = scroller.scrollTop;
+      scheduleProgrammaticSettle();
+      return;
+    }
+    // Avoid multi-second smooth scroll stalls across un-decoded pages.
+    const effectiveBehavior = targetPage !== prevPage || distance > scroller.clientHeight * 1.4 ? "instant" : behavior;
+    lastProgrammaticTop = targetTop;
+    scroller.scrollTo({ top: targetTop, behavior: effectiveBehavior });
+    scheduleProgrammaticSettle();
   }
 
   /* 译文里和原页框对应的那段也标出来（同一个颜色），一眼看出左右是哪两段 */
@@ -210,21 +350,34 @@
     if (!id) return;
     pvPage = page;
     pvBlock = id;
-    holdUntil = Date.now() + 1500;  // 跳过去的滚动会触发“跟随阅读位置”，别让它把刚点的段换掉
+    clickPinnedBlock = id;
+    clickPinnedScrollY = window.scrollY;
+    holdUntil = Date.now() + 1800;  // 跳过去的滚动会触发“跟随阅读位置”，别让它把刚点的段换掉
+    panelDriveUntil = Date.now() + 800;
     showPage(pvPage, id);
     PR.jumpTo("b-" + id);
   }
 
   PR.syncPage = function (force) {
     if (!PR.dockVisible("pages")) return;
-    if (!force && (!PR.$(".pv-follow input").checked || Date.now() < holdUntil)) return;
+    if (!force) {
+      if (!PR.$(".pv-follow input").checked || Date.now() < holdUntil || PR.isPanelDriving()) return;
+      if (clickPinnedBlock && Math.abs(window.scrollY - clickPinnedScrollY) < 48) return;
+      clickPinnedBlock = null;
+    }
     const reading = PR.readingBlock();
     // Selection controls an explicit click; scrolling follows the viewport.
-    const id = force ? (PR.currentBlock && PR.currentBlock()) || reading : reading;
+    const clicked = PR.currentBlock && PR.currentBlock();
+    const id = force ? (clicked || reading) : reading;
     const b = PR.blockById[id];
     if (!b) {  // 还在标题区，不在任何一段上：给第 1 页，别让面板空着
       if (force || pvBlock) { pvBlock = null; showPage(1); }
       return;
+    }
+    if (force) {
+      holdUntil = Date.now() + 1500;
+      clickPinnedBlock = clicked || null;
+      clickPinnedScrollY = window.scrollY;
     }
     if (!force && id === pvBlock) return;
     pvBlock = id;
@@ -232,11 +385,13 @@
     showPage(loc ? loc.page : b.page, id);
   };
 
-  PR.$(".pv-follow input").addEventListener("change", (e) => {
+  PR.$(".pv-follow input").addEventListener("change", () => {
     if (!PR.$(".pv-follow input").checked) return;
     // Reclaim control from a manually scrolled PDF, including the same text block.
     panelInput = false;
+    panelDriveUntil = 0;
     holdUntil = 0;
+    clickPinnedBlock = null;
     pvBlock = null;
     PR.syncPage(false);
   });
@@ -249,14 +404,16 @@
     if (act === "prev") PR.pageStep(-1);
     if (act === "next") PR.pageStep(1);
   });
-  PR.refreshPages = () => showPage(pvPage);  // 面板宽度变了，按新宽度换图
+  PR.refreshPages = () => { lastLoadedPage = 0; showPage(pvPage, pvBlock, "instant"); };  // 面板宽度变了，按新宽度换图
   PR.pageStep = (d) => {
     const next = Math.min(pages().length, Math.max(1, pvPage + d));
     const continued = pvBlock && boxesOf(S.layout[pvBlock], next).length ? pvBlock : null;
+    clickPinnedBlock = null;
     showPage(next, continued, "instant");
     const entry = pageNodes[pvPage - 1];
     if (!entry) return;
     holdUntil = Date.now() + 2000;
+    panelDriveUntil = Date.now() + 600;
     if (!continued) followPanel(entry, entry.node.getBoundingClientRect().top);
   };
 })(window.PR);

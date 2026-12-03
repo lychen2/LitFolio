@@ -101,37 +101,101 @@
     const toggleLayout = () => {
       PR.prefs.biLayout = usesSentences() ? "paragraphs" : "sentences";
       PR.setPref("mode", "bi");
+      PR.applyMarks?.();
     };
+
+    function collectSentenceLeads(sideEl) {
+      const leads = [];
+      for (const child of Array.from(sideEl.childNodes)) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          leads.push(child.data);
+        } else if (child.nodeType === Node.ELEMENT_NODE && child.matches(".snt[data-s]")) {
+          const lead = leads.join("");
+          leads.length = 0;
+          if (lead) {
+            child.dataset.litfolioLead = lead;
+            child.prepend(document.createTextNode(lead));
+          }
+        }
+      }
+    }
+
+    function unwrapSentencePairs(scope) {
+      scope.querySelectorAll(".litfolio-sentence-pair[data-key]").forEach((pair) => {
+        const key = pair.dataset.key;
+        const rows = Array.from(pair.querySelectorAll(":scope > .litfolio-sent-row"));
+        if (!rows.length) return;
+        const zh = PR.el("div", { class: "zh paired-translation", "data-key": key });
+        const en = PR.el("div", { class: "en", lang: "en" });
+        for (const row of rows) {
+          const z = row.querySelector(":scope > .litfolio-snt-zh");
+          const e = row.querySelector(":scope > .litfolio-snt-en");
+          for (const [node, target] of [[z, zh], [e, en]]) {
+            if (!node) continue;
+            const lead = node.dataset.litfolioLead;
+            if (lead && node.firstChild?.nodeType === Node.TEXT_NODE && node.firstChild.data.startsWith(lead)) {
+              node.firstChild.data = node.firstChild.data.slice(lead.length);
+              if (!node.firstChild.data) node.firstChild.remove();
+              target.append(document.createTextNode(lead));
+            }
+            delete node.dataset.litfolioLead;
+            node.classList.remove("litfolio-snt-zh", "litfolio-snt-en");
+            node.removeAttribute("lang");
+            target.append(node);
+          }
+        }
+        const stale = pair.querySelector(":scope > .stale-tag");
+        if (stale) zh.append(stale);
+        const first = PR.originalFirst() ? en : zh;
+        const second = first === en ? zh : en;
+        pair.replaceWith(first, second);
+      });
+    }
 
     const prepare = PR.prepareReadingBlocks;
     PR.prepareReadingBlocks = (scope) => {
+      unwrapSentencePairs(scope);
       prepare(scope);
       if (PR.prefs.mode !== "bi" || !usesSentences()) return;
       scope.querySelectorAll(".blk-para > .zh[data-key], .blk-list li > .zh[data-key]").forEach((translation) => {
         const original = PR.enOfZh(translation);
-        const translatedSentences = Array.from(translation.children);
-        const originalSentences = original && Array.from(original.children);
+        const translatedSentences = Array.from(translation.querySelectorAll(":scope > .snt[data-s]"));
+        const originalSentences = original && Array.from(original.querySelectorAll(":scope > .snt[data-s]"));
         if (translatedSentences.length < 2 || translatedSentences.length !== originalSentences?.length ||
-            !translatedSentences.every((node, i) => node.matches(".snt[data-s]") &&
-              originalSentences[i].matches(".snt[data-s]") && node.dataset.s === originalSentences[i].dataset.s)) return;
+            !translatedSentences.every((node, i) => node.dataset.s === originalSentences[i].dataset.s)) return;
 
-        // Keep each side and its text offsets intact for notes, selection and edits.
-        const pair = PR.el("div", { class: "litfolio-sentence-pair" });
-        const first = PR.originalFirst() ? original : translation;
-        first.before(pair);
-        pair.append(first, first === original ? translation : original);
-        for (const [i, sentence] of translatedSentences.entries()) {
-          sentence.style.setProperty("--litfolio-sentence-index", i);
-          originalSentences[i].style.setProperty("--litfolio-sentence-index", i);
+        // Preserve inter-sentence leading whitespace text nodes so character offsets
+        // stay identical to upstream .zh / .en text while placing each sentence pair
+        // in true visual DOM order for native sentence-by-sentence selection.
+        collectSentenceLeads(translation);
+        collectSentenceLeads(original);
+
+        const pair = PR.el("div", { class: "litfolio-sentence-pair", "data-key": translation.dataset.key });
+        const origFirst = PR.originalFirst();
+        for (let i = 0; i < translatedSentences.length; i++) {
+          const zhSent = translatedSentences[i];
+          const enSent = originalSentences[i];
+          zhSent.classList.add("litfolio-snt-zh");
+          enSent.classList.add("litfolio-snt-en");
+          enSent.setAttribute("lang", "en");
+          const row = PR.el("div", { class: "litfolio-sent-row", "data-s": zhSent.dataset.s });
+          row.append(origFirst ? enSent : zhSent, origFirst ? zhSent : enSent);
+          pair.append(row);
         }
+        const stale = translation.querySelector(":scope > .stale-tag");
+        if (stale) pair.append(stale);
+        const anchor = origFirst ? original : translation;
+        anchor.before(pair);
+        translation.remove();
+        original.remove();
       });
     };
 
-    PR.mountSentenceEditor = (translation, bar, current, draft) => {
+    PR.mountSentenceEditor = (translation, bar, current, draft, focusSentence) => {
       if (PR.prefs.mode !== "bi" || !usesSentences() ||
-          !translation.parentElement.classList.contains("litfolio-sentence-pair")) return null;
-      const sentences = Array.from(translation.children);
-      if (sentences.length < 2 || !sentences.every(node => node.matches(".snt[data-s]"))) return null;
+          !translation.classList.contains("litfolio-sentence-pair")) return null;
+      const sentences = Array.from(translation.querySelectorAll(":scope > .litfolio-sent-row > .litfolio-snt-zh"));
+      if (sentences.length < 2) return null;
       const ends = draft ? draft.sentence_ends : PR.sentenceEnds(translation.dataset.key, "zh", current);
       const text = draft?.zh ?? current;
       if (!PR.validSentenceEnds(ends, sentences.length, text.length)) return null;
@@ -148,9 +212,9 @@
         sentence.replaceChildren(input);
         return input;
       });
-      bar.style.setProperty("--litfolio-sentence-index", sentences.length);
       translation.append(bar);
-      return { inputs, read() {
+      const focusIndex = Number.isInteger(focusSentence) && focusSentence >= 0 && focusSentence < inputs.length ? focusSentence : 0;
+      return { inputs, focusIndex, read() {
         let zh = "";
         const sentence_ends = [];
         for (const [i, input] of inputs.entries()) {

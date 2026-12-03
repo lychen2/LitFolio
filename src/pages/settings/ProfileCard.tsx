@@ -1,11 +1,29 @@
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  Trash2, Spinner, Globe, Eye, EyeOff, CheckCircle2, XCircle, Download,
+  Trash2, Spinner, Globe, Eye, EyeOff, CheckCircle2, XCircle, Download, KeyRound,
 } from "@/components/icons";
 import { Button, IconButton, Input } from "@/components/ui";
-import { api, type LlmProfile } from "@/lib/api";
+import { api, type LlmProfile, type LlmProvider } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import {
+  ACP_TEMPLATES,
+  detectAcpTemplate,
+  resolveAcpArgsForDisplay,
+  type AcpTemplateId,
+} from "./acpPresets";
+
+function parseAcpArgs(raw: string): string[] {
+  const trimmed = raw.trim();
+  return trimmed ? trimmed.split(/\s+/) : [];
+}
+
+function formatAcpArgs(profile: LlmProfile): string {
+  if ((profile.provider ?? "openai") !== "acp") {
+    return profile.acp_args?.join(" ") ?? "";
+  }
+  return resolveAcpArgsForDisplay(profile).join(" ");
+}
 
 export function ProfileCard({
   profile, isActive, onChange, onRemove, onActivate,
@@ -18,12 +36,28 @@ export function ProfileCard({
 }) {
   const t = useT();
   const [local, setLocal] = useState(profile);
+  const [acpArgsText, setAcpArgsText] = useState(() => formatAcpArgs(profile));
   const [showKey, setShowKey] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<string[] | null>(null);
-  useEffect(() => { setLocal(profile); setFetchedModels(null); setConfirmingDelete(false); }, [profile]);
+  useEffect(() => {
+    setLocal(profile);
+    setAcpArgsText((prev) => {
+      const expected = formatAcpArgs(profile);
+      return (profile.provider ?? "openai") === "acp" &&
+        parseAcpArgs(prev).join("\0") === parseAcpArgs(expected).join("\0")
+        ? prev
+        : expected;
+    });
+    setFetchedModels(null);
+    setConfirmingDelete(false);
+  }, [profile]);
+
+  const isAcp = (local.provider ?? "openai") === "acp";
+  const matchedTemplate = isAcp ? detectAcpTemplate(local) : null;
 
   const test = useMutation({ mutationFn: (p: LlmProfile) => api.llmTest(p) });
+  const authAcp = useMutation({ mutationFn: (p: LlmProfile) => api.llmAcpAuthenticate(p) });
   const listModels = useMutation({
     mutationFn: (p: LlmProfile) => api.llmListModels(p),
     onSuccess: (m) => setFetchedModels(m),
@@ -35,6 +69,54 @@ export function ProfileCard({
   function field<K extends keyof LlmProfile>(k: K, v: LlmProfile[K]) {
     const next = { ...local, [k]: v } as LlmProfile;
     setLocal(next);
+    onChange(next, profile.name);
+  }
+
+  function handleProviderChange(nextProvider: LlmProvider) {
+    const defaultTpl = ACP_TEMPLATES[0];
+    const next: LlmProfile = nextProvider === "acp"
+      ? {
+          ...local,
+          provider: "acp",
+          acp_command: local.acp_command?.trim() ? local.acp_command : defaultTpl.command,
+          acp_args: local.acp_args && local.acp_args.length > 0
+            ? local.acp_args
+            : (local.acp_command?.trim() ? local.acp_args ?? [] : defaultTpl.args),
+          thinking_format: "omit",
+        }
+      : {
+          ...local,
+          provider: "openai",
+          base_url: local.base_url.trim() ? local.base_url : "https://api.openai.com/v1",
+        };
+    setLocal(next);
+    if (nextProvider === "acp") {
+      setAcpArgsText(resolveAcpArgsForDisplay(next).join(" "));
+    }
+    setFetchedModels(null);
+    authAcp.reset();
+    onChange(next, profile.name);
+  }
+
+  function applyAcpTemplate(templateId: AcpTemplateId | "custom") {
+    if (templateId === "custom") return;
+    const tpl = ACP_TEMPLATES.find((item) => item.id === templateId);
+    if (!tpl) return;
+    const next: LlmProfile = {
+      ...local,
+      provider: "acp",
+      base_url: "",
+      api_key: "",
+      acp_command: tpl.command,
+      acp_args: [...tpl.args],
+      chat_model: tpl.defaultModel,
+      embed_model: null,
+      thinking_format: "omit",
+    };
+    setLocal(next);
+    setAcpArgsText(tpl.args.join(" "));
+    setFetchedModels(null);
+    authAcp.reset();
     onChange(next, profile.name);
   }
 
@@ -62,6 +144,17 @@ export function ProfileCard({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {isAcp && (matchedTemplate === null || matchedTemplate.supportsInAppAuth) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => authAcp.mutate(local)}
+              disabled={authAcp.isPending}
+            >
+              {authAcp.isPending ? <Spinner className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+              {t("settings.profile.acpAuth")}
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={() => test.mutate(local)}
@@ -85,24 +178,84 @@ export function ProfileCard({
       </div>
 
       <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-        <Field label={t("settings.profile.apiBaseUrl")}>
-          <Input value={local.base_url} onChange={(e) => field("base_url", e.target.value)}
-            className="w-full font-mono text-xs" placeholder="https://api.openai.com/v1" />
+        <Field label={t("settings.profile.provider")}>
+          <select
+            aria-label={t("settings.profile.provider")}
+            className="litera-input w-full text-xs"
+            value={local.provider ?? "openai"}
+            onChange={(e) => handleProviderChange(e.target.value as LlmProvider)}
+          >
+            <option value="openai">{t("settings.profile.providerOpenai")}</option>
+            <option value="acp">{t("settings.profile.providerAcp")}</option>
+          </select>
         </Field>
-        <Field label={t("settings.profile.apiKey")}>
-          <div className="relative">
-            <Input value={local.api_key} onChange={(e) => field("api_key", e.target.value)}
-              type={showKey ? "text" : "password"}
-              className="w-full pr-10 font-mono text-xs" placeholder="sk-…" />
-            <IconButton onClick={() => setShowKey(!showKey)}
-              label={t("settings.profile.apiKey")}
-              size="sm"
-              aria-pressed={showKey}
-              className="absolute right-1 top-1/2 -translate-y-1/2">
-              {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </IconButton>
-          </div>
-        </Field>
+        {isAcp ? (
+          <Field label={t("settings.profile.acpTemplate")}>
+            <select
+              aria-label={t("settings.profile.acpTemplate")}
+              className="litera-input w-full text-xs"
+              value={matchedTemplate?.id ?? "custom"}
+              onChange={(e) => applyAcpTemplate(e.target.value as AcpTemplateId | "custom")}
+            >
+              {ACP_TEMPLATES.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.label}
+                </option>
+              ))}
+              <option value="custom">{t("settings.profile.acpTemplateCustom")}</option>
+            </select>
+          </Field>
+        ) : (
+          <div className="hidden sm:block" />
+        )}
+        {isAcp ? (
+          <>
+            <Field label={t("settings.profile.acpCommand")}>
+              <Input
+                value={local.acp_command ?? ""}
+                onChange={(e) => field("acp_command", e.target.value || null)}
+                className="w-full font-mono text-xs"
+                placeholder="npx"
+              />
+            </Field>
+            <Field label={t("settings.profile.acpArgs")}>
+              <Input
+                value={acpArgsText}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setAcpArgsText(raw);
+                  field("acp_args", parseAcpArgs(raw));
+                }}
+                className="w-full font-mono text-xs"
+                placeholder="-y @agentclientprotocol/codex-acp"
+              />
+            </Field>
+            <p className="sm:col-span-2 text-xs leading-relaxed text-litera-mute">
+              {t(matchedTemplate ? matchedTemplate.hintKey : "settings.profile.acpHint")}
+            </p>
+          </>
+        ) : (
+          <>
+            <Field label={t("settings.profile.apiBaseUrl")}>
+              <Input value={local.base_url} onChange={(e) => field("base_url", e.target.value)}
+                className="w-full font-mono text-xs" placeholder="https://api.openai.com/v1" />
+            </Field>
+            <Field label={t("settings.profile.apiKey")}>
+              <div className="relative">
+                <Input value={local.api_key} onChange={(e) => field("api_key", e.target.value)}
+                  type={showKey ? "text" : "password"}
+                  className="w-full pr-10 font-mono text-xs" placeholder="sk-…" />
+                <IconButton onClick={() => setShowKey(!showKey)}
+                  label={t("settings.profile.apiKey")}
+                  size="sm"
+                  aria-pressed={showKey}
+                  className="absolute right-1 top-1/2 -translate-y-1/2">
+                  {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </IconButton>
+              </div>
+            </Field>
+          </>
+        )}
         <Field label={t("settings.profile.chatModel")}>
           <div className="space-y-2">
             <div className="flex gap-2">
@@ -111,7 +264,7 @@ export function ProfileCard({
                 onChange={(e) => field("chat_model", e.target.value)}
                 list={`models-${profile.name}`}
                 className="min-w-0 flex-1 font-mono text-xs"
-                placeholder={t("settings.profile.chatModelPlaceholder")}
+                placeholder={t(isAcp ? "settings.profile.acpModelPlaceholder" : "settings.profile.chatModelPlaceholder")}
               />
               <datalist id={`models-${profile.name}`}>
                 {fetchedModels?.map((m) => <option key={m} value={m} />)}
@@ -132,7 +285,7 @@ export function ProfileCard({
             {fetchedModels && (
               <div className="text-[11px] text-litera-mute">
                 {fetchedModels.length === 0
-                  ? t("settings.profile.modelsEmpty")
+                  ? t(isAcp ? "settings.profile.acpModelsEmpty" : "settings.profile.modelsEmpty")
                   : t("settings.profile.modelsFound", { count: fetchedModels.length })}
               </div>
             )}
@@ -146,7 +299,7 @@ export function ProfileCard({
               className="min-w-0 flex-1 font-mono text-xs"
               placeholder="all-MiniLM-L6-v2"
             />
-            {local.embed_model && (
+            {!isAcp && local.embed_model && (
               <Button
                 onClick={() => pullModel.mutate(local.embed_model!)}
                 disabled={pullModel.isPending}
@@ -158,12 +311,12 @@ export function ProfileCard({
               </Button>
             )}
           </div>
-          {pullModel.isSuccess && (
+          {!isAcp && pullModel.isSuccess && (
             <div className="text-[11px] text-litera-success flex items-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5" /> {pullModel.data}
             </div>
           )}
-          {pullModel.isError && (
+          {!isAcp && pullModel.isError && (
             <div className="text-[11px] text-litera-error">
               <XCircle className="mr-1 h-3.5 w-3.5 align-text-bottom" />{(pullModel.error as Error).message}
             </div>
@@ -215,6 +368,18 @@ export function ProfileCard({
         </div>
         <p className="mt-2 text-xs leading-relaxed text-litera-mute">{t("settings.profile.reasoningHint")}</p>
       </details>
+
+      {isAcp && authAcp.isSuccess && (
+        <div className="mt-3 text-xs flex items-center gap-2 text-litera-accent">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {authAcp.data}
+        </div>
+      )}
+      {isAcp && authAcp.isError && (
+        <div className="mt-3 text-xs flex items-center gap-2 text-litera-error">
+          <XCircle className="h-4 w-4 shrink-0" /> {(authAcp.error as Error).message}
+        </div>
+      )}
 
       {test.isSuccess && (
         <div className="mt-3 text-xs flex items-center gap-2 text-litera-accent">

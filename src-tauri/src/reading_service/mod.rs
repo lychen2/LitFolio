@@ -46,6 +46,8 @@ struct Runtime {
     token: String,
     http: reqwest::Client,
     documents: DocumentProjection,
+    #[cfg(not(target_os = "android"))]
+    acp_bridge: Option<crate::ai::acp_bridge::AcpLoopbackBridge>,
 }
 
 #[cfg(not(target_os = "android"))]
@@ -205,7 +207,7 @@ impl ReadingService {
     }
 
     pub async fn refresh_profile(&self, state: &AppState) -> Result<()> {
-        if let Some(runtime) = self.runtime.lock().await.as_ref() {
+        if let Some(runtime) = self.runtime.lock().await.as_mut() {
             runtime.configure(state).await?;
         }
         Ok(())
@@ -221,6 +223,7 @@ impl ReadingService {
     #[cfg(not(target_os = "android"))]
     pub async fn stop(&self) {
         if let Some(mut runtime) = self.runtime.lock().await.take() {
+            runtime.acp_bridge.take();
             // Use the service's own exit path so the frozen bootloader can reap it.
             let _ = tokio::time::timeout(
                 Duration::from_secs(3),
@@ -326,6 +329,8 @@ impl Runtime {
             token: session.token,
             http,
             documents: DocumentProjection::default(),
+            #[cfg(not(target_os = "android"))]
+            acp_bridge: None,
         })
     }
 
@@ -340,22 +345,80 @@ impl Runtime {
             .with_context(|| format!("LitFolio {path} failed"))
     }
 
-    async fn configure(&self, state: &AppState) -> Result<()> {
+    async fn configure(&mut self, state: &AppState) -> Result<()> {
         let config = load_config(&state.paths)?;
         let profile = active_reading_profile(&config).ok();
-        let profile = profile.map(|profile| serde_json::json!({
-            "base_url": profile.base_url,
-            "api_key": profile.api_key,
-            "model": profile.chat_model,
-            "api": "chat",
-            "vision": false,
-            "temperature": profile.temperature,
-            "max_tokens": profile.max_tokens,
-            "thinking_format": profile.thinking_format,
-            "thinking_mode": profile.thinking_mode,
-            "reasoning_effort": profile.reasoning_effort,
-        }));
-        self.post("/api/host/config", &serde_json::json!({ "profile": profile })).await?;
+        let payload = match profile {
+            Some(profile) if profile.provider == crate::ai::LlmProvider::Acp => {
+                #[cfg(not(target_os = "android"))]
+                {
+                    if let Some(bridge) = self.acp_bridge.as_ref() {
+                        bridge.update_profile(profile.clone()).await;
+                    } else {
+                        self.acp_bridge = Some(
+                            crate::ai::acp_bridge::AcpLoopbackBridge::start(profile.clone())
+                                .await?,
+                        );
+                    }
+                    let bridge = self
+                        .acp_bridge
+                        .as_ref()
+                        .context("ACP loopback bridge missing")?;
+                    let model = if profile.chat_model.trim().is_empty() {
+                        "default".to_string()
+                    } else {
+                        profile.chat_model.trim().to_string()
+                    };
+                    Some(serde_json::json!({
+                        "base_url": bridge.base_url(),
+                        "api_key": bridge.token(),
+                        "model": model,
+                        "api": "chat",
+                        "vision": true,
+                        "temperature": profile.temperature,
+                        "max_tokens": profile.max_tokens,
+                        "thinking_format": "omit",
+                        "thinking_mode": profile.thinking_mode,
+                        "reasoning_effort": profile.reasoning_effort,
+                    }))
+                }
+                #[cfg(target_os = "android")]
+                {
+                    let _ = profile;
+                    None
+                }
+            }
+            Some(profile) => {
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.acp_bridge = None;
+                }
+                Some(serde_json::json!({
+                    "base_url": profile.base_url,
+                    "api_key": profile.api_key,
+                    "model": profile.chat_model,
+                    "api": "chat",
+                    "vision": false,
+                    "temperature": profile.temperature,
+                    "max_tokens": profile.max_tokens,
+                    "thinking_format": profile.thinking_format,
+                    "thinking_mode": profile.thinking_mode,
+                    "reasoning_effort": profile.reasoning_effort,
+                }))
+            }
+            None => {
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.acp_bridge = None;
+                }
+                None
+            }
+        };
+        self.post(
+            "/api/host/config",
+            &serde_json::json!({ "profile": payload }),
+        )
+        .await?;
         Ok(())
     }
 

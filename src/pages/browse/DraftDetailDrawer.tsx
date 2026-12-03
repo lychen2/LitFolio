@@ -8,13 +8,14 @@ import { api, type ArxivDraft, type Paper, type TranslationResult } from "@/lib/
 import { useI18n } from "@/i18n/I18nProvider";
 import { llmLanguageNameFor } from "@/i18n/dict";
 import { useImportedArxivIds } from "@/hooks/useImportedArxivIds";
-import { DetailDrawer } from "@/components/DetailDrawer";
+import { DetailDrawer, type DrawerTransitionOrigin } from "@/components/DetailDrawer";
 
 export function DraftDetailDrawer({
-  draft, translation, onTranslated, onClose,
+  draft, translation, origin, onTranslated, onClose,
 }: {
   draft: ArxivDraft;
   translation: TranslationResult | null;
+  origin?: DrawerTransitionOrigin | null;
   onTranslated: (translation: TranslationResult) => void;
   onClose: () => void;
 }) {
@@ -47,6 +48,7 @@ export function DraftDetailDrawer({
       title={draft.title}
       eyebrow="arXiv metadata"
       translatedTitle={translation?.title}
+      origin={origin}
       onClose={onClose}
       actions={
         <div className="px-5 py-3 border-b border-litera-line flex items-center gap-2 flex-wrap">

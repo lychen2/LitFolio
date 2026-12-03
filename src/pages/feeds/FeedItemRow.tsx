@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +17,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type FeedItem, type TranslationResult } from "@/lib/api";
 import { useI18n, useT } from "@/i18n/I18nProvider";
 import { llmLanguageNameFor } from "@/i18n/dict";
+import { Collapsible } from "@/components/Collapsible";
+import type { DrawerTransitionOrigin } from "@/components/DetailDrawer";
 import { CandidateStatusPill } from "@/components/candidates/CandidateStatusPill";
 import {
   candidateIsHidden,
@@ -36,13 +39,15 @@ export function FeedItemRow({
   feedTitle: string;
   impactFactor: number | null;
   translation: TranslationResult | null;
-  onOpen: () => void;
+  onOpen: (origin: DrawerTransitionOrigin | null) => void;
   onTranslated: (t: TranslationResult) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { lang } = useI18n();
+  const rowRef = useRef<HTMLLIElement>(null);
+  const titleRef = useRef<HTMLButtonElement>(null);
   const { findCandidate } = useCandidateLookup();
   const syncedCandidate = findCandidate(feedItemToCandidate(item));
   const seen = useMutation({
@@ -96,26 +101,58 @@ export function FeedItemRow({
     openUrl(item.link).catch(() => undefined);
   }
 
+  function handleOpen() {
+    const rowEl = rowRef.current;
+    const titleEl = titleRef.current;
+    onOpen(
+      rowEl
+        ? {
+            rowRect: rowEl.getBoundingClientRect(),
+            titleRect: titleEl?.getBoundingClientRect() ?? null,
+            getReturnRect: () => rowRef.current?.getBoundingClientRect() ?? null,
+            getReturnElement: () => rowRef.current,
+          }
+        : null,
+    );
+  }
+
   const meta = itemRowMeta(item);
   if (candidateIsHidden(syncedCandidate)) return null;
   return (
     <li
+      ref={rowRef}
+      data-flip-key={item.id}
       className={
-        "px-4 py-2.5 hover:bg-litera-panel/30 group " +
+        "px-4 py-2.5 transition-[background-color,opacity] duration-200 hover:bg-litera-panel/35 group " +
         (item.seen ? "opacity-70" : "")
       }
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-[1_1_16rem]">
           <button
-            onClick={onOpen}
-            className="text-sm font-medium text-litera-text leading-snug text-left hover:text-litera-accent"
+            ref={titleRef}
+            onClick={handleOpen}
+            className="text-sm font-medium text-litera-text leading-snug text-left transition-colors hover:text-litera-accent"
             title={t("feeds.viewMeta")}
           >
-            {!item.seen && (
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-litera-accent mr-2 align-middle" />
-            )}
+            <span
+              aria-hidden="true"
+              className={
+                "inline-block h-1.5 rounded-full bg-litera-accent align-middle transition-[width,margin,opacity,transform] duration-200 " +
+                (item.seen ? "w-0 mr-0 opacity-0 scale-0" : "w-1.5 mr-2 opacity-100 scale-100")
+              }
+            />
             {meta.title}
+            {item.article_type === "review" && (
+              <span className="litera-badge ml-2 align-middle text-[10px]">
+                {t("feeds.articleType.review")}
+              </span>
+            )}
+            {item.article_type === "non_research" && (
+              <span className="litera-badge-warn ml-2 align-middle text-[10px]">
+                {item.article_section || t("feeds.articleType.nonResearch")}
+              </span>
+            )}
             {item.imported_paper_id && (
               <span className="ml-2 inline-flex items-center gap-1 align-middle text-[10px] text-litera-success">
                 <Check className="h-3 w-3" />
@@ -128,11 +165,13 @@ export function FeedItemRow({
               </span>
             )}
           </button>
-          {translation?.title && (
-            <div className="text-xs text-litera-accent2 leading-snug mt-1">
-              {translation.title}
-            </div>
-          )}
+          <Collapsible open={Boolean(translation?.title)}>
+            {translation?.title && (
+              <div className="text-xs text-litera-accent2 leading-snug mt-1">
+                {translation.title}
+              </div>
+            )}
+          </Collapsible>
           <ItemMetaLine
             feedTitle={feedTitle}
             impactFactor={impactFactor}
@@ -144,11 +183,13 @@ export function FeedItemRow({
               {meta.summary}
             </p>
           )}
-          {translation?.abstract_text && (
-            <p className="text-[12px] text-litera-accent2/90 mt-1 line-clamp-3 leading-relaxed">
-              {translation.abstract_text}
-            </p>
-          )}
+          <Collapsible open={Boolean(translation?.abstract_text)}>
+            {translation?.abstract_text && (
+              <p className="text-[12px] text-litera-accent2/90 mt-1 line-clamp-3 leading-relaxed">
+                {translation.abstract_text}
+              </p>
+            )}
+          </Collapsible>
           {translate.error && (
             <div className="mt-1 text-[11px] text-litera-error">
               <XCircle className="mr-1 h-3.5 w-3.5 align-text-bottom" />

@@ -22,11 +22,27 @@ mod tests;
 
 pub use persistence::{load_config, save_config};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LlmProvider {
+    #[default]
+    Openai,
+    Acp,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LlmProfile {
     pub name: String,
+    #[serde(default)]
+    pub provider: LlmProvider,
+    #[serde(default)]
     pub base_url: String,
+    #[serde(default)]
     pub api_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acp_command: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acp_args: Vec<String>,
     pub chat_model: String,
     pub embed_model: Option<String>,
     #[serde(default = "default_max_tokens")]

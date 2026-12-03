@@ -1,7 +1,12 @@
+export type LlmProvider = "openai" | "acp";
+
 export interface LlmProfile {
   name: string;
+  provider?: LlmProvider;
   base_url: string;
   api_key: string;
+  acp_command?: string | null;
+  acp_args?: string[];
   chat_model: string;
   embed_model: string | null;
   max_tokens: number;

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { useT } from "@/i18n/I18nProvider";
 import { visibleNavigation } from "@/lib/navigationRegistry";
 import { useEnabledPluginIds } from "@/host/PluginSlot";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 export function AppNav({
@@ -25,6 +26,7 @@ export function AppNav({
   const t = useT();
   const location = useLocation();
   const logoTintId = useId();
+  const navRef = useRef<HTMLElement>(null);
   const { data: enabled } = useEnabledPluginIds();
   const { items: navItems, groups } = visibleNavigation(enabled);
   const items = new Map(navItems.map((item) => [item.to, item]));
@@ -33,6 +35,15 @@ export function AppNav({
     if (path === "/library" && location.pathname.startsWith("/reader/")) return true;
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   }
+
+  const activeNavPath = navItems.find((item) => isItemActive(item.to))?.to ?? location.pathname;
+  const indicatorRef = useSlidingIndicator(navRef, {
+    activeSelector: '.litera-nav-item[aria-current="page"]',
+    activeKey: activeNavPath,
+    axis: "y",
+    durationMs: 240,
+    squash: 0.12,
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -75,7 +86,8 @@ export function AppNav({
         <span className="nav-label">{t("nav.import")}</span>
       </NavLink>
 
-      <nav aria-label={t("shell.navigation")} className="min-h-0 flex-1 overflow-y-auto">
+      <nav ref={navRef} aria-label={t("shell.navigation")} className="litera-nav-animated relative min-h-0 flex-1 overflow-y-auto">
+        <span ref={indicatorRef} aria-hidden="true" className="litera-nav-indicator" />
         {groups.map((group) => (
           <div key={group.id} className="mb-5 last:mb-0">
             <div className="nav-label litera-section-label mb-1 px-2">{t(group.labelKey)}</div>
@@ -158,18 +170,23 @@ export function AutoHideNav(props: ComponentProps<typeof AppNav>) {
         <PanelLeftOpen aria-hidden="true" className="hidden size-5" />
         <span className="absolute inset-y-0 left-0 w-1 bg-litera-border/70 transition-colors group-hover:bg-litera-accent/70" />
       </button>
-      {open && (
-        <aside
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => setOpen(false)}
-          className="litera-sidebar litera-slide-in-left absolute inset-y-0 left-0 z-40 flex w-[232px] flex-col px-3 py-4 shadow-xl"
+      <aside
+        aria-hidden={!open || undefined}
+        data-open={open ? "true" : "false"}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        className="litera-sidebar litera-autohide-nav absolute inset-y-0 left-0 z-40 flex w-[232px] flex-col px-3 py-4 shadow-xl"
+      >
+        <AppNav {...props} />
+        <button
+          type="button"
+          tabIndex={open ? 0 : -1}
+          className="litera-btn mt-2"
+          onClick={() => { setOpen(false); triggerRef.current?.focus(); }}
         >
-          <AppNav {...props} />
-          <button type="button" className="litera-btn mt-2" onClick={() => { setOpen(false); triggerRef.current?.focus(); }}>
-            {t("common.close")}
-          </button>
-        </aside>
-      )}
+          {t("common.close")}
+        </button>
+      </aside>
     </>
   );
 }

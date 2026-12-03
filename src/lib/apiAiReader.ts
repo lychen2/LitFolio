@@ -153,6 +153,8 @@ export const aiReaderApi = {
     invoke<string[]>("llm_list_models", { profile }),
   llmPullModel: (profile: LlmProfile, model: string) =>
     invoke<string>("llm_pull_model", { profile, model }),
+  llmAcpAuthenticate: (profile: LlmProfile) =>
+    invoke<string>("llm_acp_authenticate", { profile }),
   aiListRunningExecutions: () =>
     invokeParsed<AiExecutionRecord[]>(
       "ai_list_running_executions",

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus, Rss, Spinner, Trash2, X } from "@/components/icons";
 import { api, type FeedWithCounts } from "@/lib/api";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useI18n, useT } from "@/i18n/I18nProvider";
-import "./feedUnreadMeter.css";
+import "./feedSidebar.css";
 
 export function FeedListSidebar({
   feeds, isLoading, error, selectedId, onSelect, onClose,
@@ -19,6 +20,14 @@ export function FeedListSidebar({
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useSlidingIndicator(navRef, {
+    activeSelector: '.feed-source-button[aria-current="true"]',
+    activeKey: selectedId ?? "all",
+    axis: "y",
+    durationMs: 210,
+    squash: 0.12,
+  });
   const add = useMutation({
     mutationFn: (u: string) => api.feedAdd(u),
     onSuccess: (f) => {
@@ -55,8 +64,10 @@ export function FeedListSidebar({
         <button type="button" onClick={onClose} className="litera-icon-btn h-7 w-7" aria-label={t("common.close")} title={t("common.close")}><X className="h-3.5 w-3.5" /></button>
       </div>
       <SubscribeBox url={url} setUrl={setUrl} addPending={add.isPending} addError={add.error as Error | null} onSubmit={submit} />
-      <nav className="p-2 flex-1 litera-feed-sources">
+      <nav ref={navRef} aria-label={t("feeds.sourcesTitle")} className="litera-feed-sources litera-feed-sources-animated relative p-2 flex-1">
+        <span ref={indicatorRef} aria-hidden="true" className="feed-source-indicator" />
         <FeedItemBtn
+          summary
           active={selectedId == null}
           label={t("feeds.allSubs")}
           counts={isLoading || error ? undefined : totals}
@@ -95,13 +106,14 @@ function SubscribeBox({
   const t = useT();
   return (
     <div className="border-b border-litera-border px-3 py-3">
-      <div className="litera-section-label mb-2">{t("feeds.sourcesTitle")}</div>
+      <div className="litera-section-label mb-2 max-[900px]:hidden">{t("feeds.sourcesTitle")}</div>
       <div className="flex gap-1">
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && onSubmit()}
           placeholder={t("feeds.placeholder")}
+          aria-label={t("feeds.placeholder")}
           className="litera-input flex-1 min-w-0 py-1 text-[11px]"
         />
         <button
@@ -135,10 +147,9 @@ function FeedNavBody({
   if (error) return <FeedError message={error.message} />;
   if (isLoading) return <FeedLoading />;
   if (feeds.length === 0) return <EmptyFeeds />;
-  // Keep the 35 ms rhythm on short lists and start the last row within 420 ms.
   const stepMs = Math.min(35, 420 / feeds.length);
   return feeds.map((f, index) => (
-    <div key={f.id} className="group flex items-center gap-1" style={{ animationDelay: `${(index + 1) * stepMs}ms` }}>
+    <div key={f.id} className="feed-source-row" style={{ animationDelay: `${(index + 1) * stepMs}ms` }}>
       <FeedItemBtn
         active={selectedId === f.id}
         label={f.title || f.url}
@@ -157,7 +168,9 @@ function FeedNavBody({
         <button
           onClick={() => setConfirmingId(f.id)}
           disabled={removePending}
-          className="litera-icon-btn h-7 w-7 text-litera-mute opacity-70 hover:text-litera-error group-hover:opacity-100"
+          className="feed-source-remove litera-icon-btn text-litera-mute hover:text-litera-error"
+          aria-label={t("feeds.unsubscribe")}
+          aria-description={f.title || f.url}
           title={t("feeds.unsubscribe")}
         >
           <Trash2 className="size-[1.125rem]" />
@@ -208,7 +221,7 @@ function RemoveConfirm({
 }) {
   const t = useT();
   return (
-    <>
+    <span className="feed-source-confirm inline-flex shrink-0 items-center gap-1">
       <button
         onClick={onConfirm}
         disabled={pending}
@@ -221,17 +234,18 @@ function RemoveConfirm({
       <button onClick={onCancel} className="px-1.5 py-0.5 rounded text-[10px] text-litera-mute hover:text-litera-text">
         {t("common.cancel")}
       </button>
-    </>
+    </span>
   );
 }
 
 function FeedItemBtn({
-  active, label, counts, error, onClick,
+  active, label, counts, error, onClick, summary = false,
 }: {
   active: boolean;
   label: string;
   counts?: { unread: number; total: number };
   error?: string | null;
+  summary?: boolean;
   onClick: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -241,30 +255,21 @@ function FeedItemBtn({
     <button
       type="button"
       onClick={onClick}
-      title={[label, counts && unreadLabel, error && t("feeds.loadFailedColon", { message: error })].filter(Boolean).join("\n")}
+      title={error ? `${label}\n${t("feeds.loadFailedColon", { message: error })}` : label}
       aria-current={active ? "true" : undefined}
-      className={
-        "feed-source-button flex w-full min-w-0 flex-1 items-center gap-2 px-2 py-2 rounded text-xs text-left " +
-        (active ? "bg-litera-accent/12 text-litera-accent" : "text-litera-mute hover:bg-litera-surface2 hover:text-litera-text")
-      }
+      className={`feed-source-button${summary ? " feed-source-summary" : ""}`}
     >
-      {error ? <AlertTriangle className="size-[1.125rem] shrink-0" /> : <Rss className="size-[1.125rem] shrink-0" />}
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate">{label}</span>
-          {counts && (
-            <span className="relative shrink-0 font-mono text-[11px] tabular-nums">
-              <span className="sr-only">{unreadLabel}</span>
-              <span aria-hidden="true"><strong>{unread}</strong>/{total}</span>
-            </span>
-          )}
-        </span>
-        {total > 0 && (
-          <span className="feed-unread-track" aria-hidden="true">
-            <span className="feed-unread-fill" style={{ width: `${(unread / total) * 100}%` }} />
+      {summary && <Rss className="size-4 shrink-0" />}
+      {error && <AlertTriangle className="size-4 shrink-0" />}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {counts && (
+        <span className="feed-source-count" title={unreadLabel}>
+          <span className="sr-only">{unreadLabel}</span>
+          <span aria-hidden="true">
+            {unread > 0 && <strong>{unread}{lang === "zh" ? " 未读" : " unread"} · </strong>}{total}
           </span>
-        )}
-      </span>
+        </span>
+      )}
     </button>
   );
 }

@@ -7,6 +7,7 @@ import { api, type LlmConfig, type LlmProfile } from "@/lib/api";
 import { Button } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { ThemePicker } from "@/components/ThemePicker";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useT } from "@/i18n/I18nProvider";
 import type { TKey } from "@/i18n/dict";
 import { AppUpdateCard } from "./settings/AppUpdateCard";
@@ -35,8 +36,27 @@ export function SettingsPage() {
   const t = useT();
   const [params] = useSearchParams();
   const [tab, setTab] = useState<SettingsTab>(() => settingsTabFrom(params.get("tab")));
+  const [tabDirection, setTabDirection] = useState<"up" | "down" | "left" | "right" | undefined>(undefined);
   const [verticalTabs, setVerticalTabs] = useState(() => typeof window !== "undefined" && window.matchMedia(DESKTOP_TABS).matches);
   const activeTabRef = useRef<HTMLButtonElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const tabIndicatorRef = useSlidingIndicator(tabListRef, {
+    activeSelector: '.litera-tab[data-state="active"]',
+    activeKey: `${tab}-${verticalTabs ? "v" : "h"}`,
+    axis: verticalTabs ? "y" : "x",
+    durationMs: 220,
+    squash: 0.14,
+  });
+
+  function selectTab(next: SettingsTab) {
+    const prevIdx = TAB_DEFS.findIndex((item) => item.key === tab);
+    const nextIdx = TAB_DEFS.findIndex((item) => item.key === next);
+    if (prevIdx !== nextIdx) {
+      if (verticalTabs) setTabDirection(nextIdx > prevIdx ? "down" : "up");
+      else setTabDirection(nextIdx > prevIdx ? "right" : "left");
+    }
+    setTab(next);
+  }
   useEffect(() => {
     const media = window.matchMedia(DESKTOP_TABS);
     const update = () => setVerticalTabs(media.matches);
@@ -138,15 +158,17 @@ export function SettingsPage() {
 
       <Tabs.Root
         value={tab}
-        onValueChange={(value) => setTab(settingsTabFrom(value))}
+        onValueChange={(value) => selectTab(settingsTabFrom(value))}
         orientation={verticalTabs ? "vertical" : "horizontal"}
         className="flex min-h-0 flex-1 overflow-hidden max-[900px]:flex-col"
       >
         <div className="litera-settings-nav w-48 shrink-0 overflow-y-auto border-r border-litera-border px-3 py-4 max-[900px]:max-h-[45%] max-[900px]:w-full max-[900px]:border-b max-[900px]:border-r-0 max-[900px]:px-[var(--litera-page-inset)] max-[900px]:py-2">
           <Tabs.List
-            className="litera-tab-list w-full flex-col items-stretch max-[900px]:flex-row max-[900px]:flex-wrap"
+            ref={tabListRef}
+            className="litera-tab-list litera-tab-list-animated w-full flex-col items-stretch max-[900px]:flex-row max-[900px]:flex-wrap"
             aria-label={t("settings.title")}
           >
+            <span ref={tabIndicatorRef} aria-hidden="true" className="litera-tab-indicator" />
             {TAB_DEFS.map(({ key, labelKey, icon: Icon }) => (
               <Tabs.Trigger
                 key={key}
@@ -163,12 +185,12 @@ export function SettingsPage() {
 
         <div className="min-w-0 flex-1 overflow-auto px-[var(--litera-page-inset)] py-4">
           <div className="mx-auto w-full max-w-5xl">
-            <Tabs.Content value="privacy" className="litera-tab-panel space-y-4">
+            <Tabs.Content value="privacy" data-direction={tabDirection} className="litera-tab-panel space-y-4">
               <DataPrivacyPanel />
               <AppUpdateCard />
             </Tabs.Content>
-            <Tabs.Content value="plugins" className="litera-tab-panel"><PluginsPanel /></Tabs.Content>
-            <Tabs.Content value="profiles" className="litera-tab-panel space-y-4">
+            <Tabs.Content value="plugins" data-direction={tabDirection} className="litera-tab-panel"><PluginsPanel /></Tabs.Content>
+            <Tabs.Content value="profiles" data-direction={tabDirection} className="litera-tab-panel space-y-4">
               <ProfilesTab
                 draft={draft}
                 isLoading={isLoading}
@@ -180,8 +202,8 @@ export function SettingsPage() {
               />
               {save.error && <div role="alert" className="text-sm text-litera-error">{save.error.message}</div>}
             </Tabs.Content>
-            <Tabs.Content value="export" className="litera-tab-panel"><ExportPanel /></Tabs.Content>
-            <Tabs.Content value="tools" className="litera-tab-panel space-y-4">
+            <Tabs.Content value="export" data-direction={tabDirection} className="litera-tab-panel"><ExportPanel /></Tabs.Content>
+            <Tabs.Content value="tools" data-direction={tabDirection} className="litera-tab-panel space-y-4">
               <section className="litera-panel p-4">
                 <ThemePicker />
               </section>

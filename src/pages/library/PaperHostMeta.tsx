@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { XCircle, Spinner, Paperclip, Plus, Tag as TagIcon, X } from "@/components/icons";
 import { api, pickSinglePdf, type Paper, type ReadStatus } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { notifyLibraryChanged } from "@/lib/libraryRefresh";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
+import { useFlipList } from "@/hooks/useFlipList";
 import { FolderPicker } from "./FolderPicker";
 import { updatePaperStatusCache } from "./paperStatusCache";
 const STATUS_OPTIONS = [
@@ -37,16 +39,36 @@ export function PaperHostMeta({ paper }: { paper: Paper }) {
     },
   });
   const statusLabel = t("library.filterStatus");
+  const currentStatus = status.isPending ? status.variables : paper.read_status;
+  const statusGroupRef = useRef<HTMLDivElement>(null);
+  const statusIndicatorRef = useSlidingIndicator(statusGroupRef, {
+    activeSelector: 'button[aria-pressed="true"]',
+    activeKey: currentStatus ?? "unread",
+    axis: "x",
+    durationMs: 200,
+    squash: 0.12,
+  });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label={statusLabel} className="inline-flex rounded-[var(--litera-radius)] border border-litera-line p-0.5">
+      <div
+        ref={statusGroupRef}
+        role="group"
+        aria-label={statusLabel}
+        className="relative inline-flex rounded-[var(--litera-radius)] border border-litera-line p-0.5"
+      >
+        <span ref={statusIndicatorRef} aria-hidden="true" className="litera-tab-indicator rounded" />
         {STATUS_OPTIONS.map(([value, key]) => {
-          const selected = (status.isPending ? status.variables : paper.read_status) === value;
+          const selected = currentStatus === value;
           return (
-            <button key={value} type="button" aria-pressed={selected} disabled={status.isPending}
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              disabled={status.isPending}
               onClick={() => status.mutate(value)}
-              className={`rounded px-2 py-1 text-xs ${selected ? "bg-litera-accent/20 text-litera-accent" : "text-litera-mute hover:text-litera-text"}`}>
+              className={`relative z-[1] rounded px-2 py-1 text-xs transition-colors ${selected ? "font-medium text-litera-accent" : "text-litera-mute hover:text-litera-text"}`}
+            >
               {t(key)}
             </button>
           );
@@ -93,12 +115,19 @@ function PaperTags({ paperId }: { paperId: string }) {
     },
   });
 
+  const tagsRef = useRef<HTMLDivElement>(null);
+  useFlipList(tagsRef, `${tags.map((tag) => tag.id).join(",")}|${adding ? "1" : "0"}`, {
+    durationMs: 220,
+    animateInsert: true,
+  });
+
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <div ref={tagsRef} className="flex min-w-0 flex-wrap items-center gap-1.5">
       {tags.map((tag) => (
         <span
           key={tag.id}
-          className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px]"
+          data-flip-key={`tag:${tag.id}`}
+          className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors"
           style={tagStyle(tag.color)}
         >
           <TagIcon className="h-2.5 w-2.5" />
@@ -106,7 +135,7 @@ function PaperTags({ paperId }: { paperId: string }) {
           <button
             type="button"
             onClick={() => detach.mutate(tag.id)}
-            className="ml-0.5 opacity-50 hover:opacity-100"
+            className="ml-0.5 opacity-50 transition-opacity hover:opacity-100"
             title={`${t("common.delete")} ${tag.name}`}
             aria-label={`${t("common.delete")} ${tag.name}`}
           >
@@ -115,7 +144,7 @@ function PaperTags({ paperId }: { paperId: string }) {
         </span>
       ))}
       {adding ? (
-        <span className="inline-flex items-center gap-1">
+        <span data-flip-key="tag:editor" className="litera-inline-reveal inline-flex items-center gap-1">
           <input
             autoFocus
             value={name}

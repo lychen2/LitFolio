@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, Semaphore};
 
-use super::profile::{LlmProfile, TaskKind};
+use super::profile::{LlmProfile, LlmProvider, TaskKind};
 use request::{reasoning_params, request_shape, ChatRequest};
 use response::parse_response;
 pub(crate) use response::strip_think_tags;
@@ -81,9 +81,13 @@ pub async fn chat_complete_with_task_kind(
         .acquire()
         .await
         .context("acquire LLM chat request gate")?;
-    wait_for_llm_slot().await;
+    if profile.provider == LlmProvider::Openai {
+        wait_for_llm_slot().await;
+    }
     let result = chat_complete_inner(client, profile, task_kind, messages).await;
-    record_llm_result(&result).await;
+    if profile.provider == LlmProvider::Openai {
+        record_llm_result(&result).await;
+    }
     result
 }
 
@@ -93,6 +97,9 @@ async fn chat_complete_inner(
     task_kind: &'static str,
     messages: &[ChatMessage],
 ) -> Result<ChatResponse> {
+    if profile.provider == LlmProvider::Acp {
+        return super::acp::chat_complete(profile, task_kind, messages).await;
+    }
     let url = endpoint(&profile.base_url, "/chat/completions");
     let prompt_chars = request_chars(messages);
     let request_shape = request_shape(&profile.chat_model, profile.max_tokens, profile.temperature);

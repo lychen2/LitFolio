@@ -1,9 +1,11 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner, X } from "@/components/icons";
 import { api } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
 import { EmptyState, FolderButton, FolderTree, CreateButton } from "./FolderSidebarTree";
 import { useNarrowLayout } from "@/hooks/useNarrowLayout";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 
 export function FolderSidebar({
   selectedId, onSelect, compactOpen, onClose, embedded = false,
@@ -43,15 +45,25 @@ export function FolderSidebar({
   });
 
   const totalCount = folders.reduce((sum, f) => sum + f.paper_count, 0);
-
-  if (!embedded && isCompact && !compactOpen) return null;
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useSlidingIndicator(navRef, {
+    activeSelector: 'button[aria-current="true"]',
+    activeKey: selectedId ?? "all",
+    axis: "y",
+    durationMs: 210,
+    squash: 0.12,
+  });
 
   return (
     <aside
+      data-open={!embedded && isCompact ? (compactOpen ? "true" : "false") : undefined}
+      aria-hidden={!embedded && isCompact && !compactOpen ? true : undefined}
       className={
         embedded
           ? "h-full overflow-auto"
-          : `w-[240px] shrink-0 overflow-auto border-r border-litera-border bg-litera-paper/35 transition-transform duration-200 max-[1024px]:w-[205px] max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-30 max-[900px]:w-[260px] max-[900px]:bg-litera-paper max-[900px]:shadow-2xl ${compactOpen ? "max-[900px]:translate-x-0" : "max-[900px]:-translate-x-full"}`
+          : isCompact
+            ? "litera-compact-drawer absolute inset-y-0 left-0 z-30 w-[260px] max-w-full overflow-auto border-r border-litera-border bg-litera-paper shadow-2xl"
+            : "w-[240px] shrink-0 overflow-auto border-r border-litera-border bg-litera-paper/35 max-[1024px]:w-[205px]"
       }
     >
       {!embedded && (
@@ -70,7 +82,8 @@ export function FolderSidebar({
           <CreateButton parentId={null} create={create} variant="header" />
         </div>
       )}
-      <nav className="p-2 flex-1">
+      <nav ref={navRef} className="relative p-2 flex-1">
+        <span ref={indicatorRef} aria-hidden="true" className="litera-tab-indicator rounded" />
         <FolderButton
           active={selectedId == null}
           label={t("folders.all")}

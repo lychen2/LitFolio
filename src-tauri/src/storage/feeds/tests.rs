@@ -11,6 +11,26 @@ async fn temp() -> (Pool, PathBuf) {
     (pool, dir)
 }
 
+fn item(
+    entry_id: &str,
+    title: &str,
+    link: Option<&str>,
+    summary: Option<&str>,
+    authors: Vec<&str>,
+    published_at: Option<i64>,
+) -> NewFeedItem {
+    NewFeedItem {
+        entry_id: entry_id.into(),
+        title: title.into(),
+        link: link.map(str::to_string),
+        summary: summary.map(str::to_string),
+        authors: authors.into_iter().map(str::to_string).collect(),
+        published_at,
+        article_type: "research".into(),
+        article_section: None,
+    }
+}
+
 #[tokio::test]
 async fn create_list_upsert_roundtrip() {
     let (pool, dir) = temp().await;
@@ -20,22 +40,15 @@ async fn create_list_upsert_roundtrip() {
         .await
         .unwrap();
     let items = vec![
-        NewFeedItem {
-            entry_id: "a".into(),
-            title: "First".into(),
-            link: Some("https://example.com/a".into()),
-            summary: None,
-            authors: vec!["Alice".into()],
-            published_at: Some(1700000000),
-        },
-        NewFeedItem {
-            entry_id: "b".into(),
-            title: "Second".into(),
-            link: None,
-            summary: Some("body".into()),
-            authors: vec![],
-            published_at: None,
-        },
+        item(
+            "a",
+            "First",
+            Some("https://example.com/a"),
+            None,
+            vec!["Alice"],
+            Some(1700000000),
+        ),
+        item("b", "Second", None, Some("body"), vec![], None),
     ];
     let n = repo.upsert_items(feed.id, &items).await.unwrap();
     assert_eq!(n, 2);
@@ -48,7 +61,15 @@ async fn create_list_upsert_roundtrip() {
     assert_eq!(listed[0].unread_items, 2);
 
     let entries = repo
-        .list_items(Some(feed.id), false, None, FeedItemSort::Newest, 10, 0)
+        .list_items(
+            Some(feed.id),
+            false,
+            false,
+            None,
+            FeedItemSort::Newest,
+            10,
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(entries.len(), 2);
@@ -62,7 +83,7 @@ async fn create_list_upsert_roundtrip() {
 
     repo.set_item_seen(&first.id, true).await.unwrap();
     let unread = repo
-        .list_items(Some(feed.id), true, None, FeedItemSort::Newest, 10, 0)
+        .list_items(Some(feed.id), true, false, None, FeedItemSort::Newest, 10, 0)
         .await
         .unwrap();
     assert_eq!(unread.len(), 1);
@@ -80,22 +101,22 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
         .await
         .unwrap();
     let items = vec![
-        NewFeedItem {
-            entry_id: "older-fetch".into(),
-            title: "Older fetch".into(),
-            link: None,
-            summary: None,
-            authors: vec![],
-            published_at: Some(1_800_000_000),
-        },
-        NewFeedItem {
-            entry_id: "newer-fetch".into(),
-            title: "Newer fetch".into(),
-            link: None,
-            summary: None,
-            authors: vec![],
-            published_at: Some(1_700_000_000),
-        },
+        item(
+            "older-fetch",
+            "Older fetch",
+            None,
+            None,
+            vec![],
+            Some(1_800_000_000),
+        ),
+        item(
+            "newer-fetch",
+            "Newer fetch",
+            None,
+            None,
+            vec![],
+            Some(1_700_000_000),
+        ),
     ];
     repo.upsert_items(feed.id, &items).await.unwrap();
     sqlx::query("UPDATE feed_items SET fetched_at = ?1 WHERE entry_id = ?2")
@@ -112,7 +133,7 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
         .unwrap();
 
     let entries = repo
-        .list_items(None, false, None, FeedItemSort::Newest, 10, 0)
+        .list_items(None, false, false, None, FeedItemSort::Newest, 10, 0)
         .await
         .unwrap();
     assert_eq!(entries[0].entry_id, "newer-fetch");
@@ -120,7 +141,7 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
 
     repo.set_item_seen(&entries[0].id, true).await.unwrap();
     let entries = repo
-        .list_items(None, false, None, FeedItemSort::Newest, 10, 0)
+        .list_items(None, false, false, None, FeedItemSort::Newest, 10, 0)
         .await
         .unwrap();
     assert_eq!(entries[0].entry_id, "newer-fetch");
@@ -128,6 +149,7 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
         .list_items(
             Some(feed.id),
             true,
+            false,
             Some("  OLDER  "),
             FeedItemSort::Newest,
             1,
@@ -141,6 +163,7 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
         .list_items(
             Some(feed.id),
             true,
+            false,
             Some("newer"),
             FeedItemSort::Newest,
             1,
@@ -150,7 +173,7 @@ async fn list_items_sorts_by_first_fetch_and_filters_before_pagination() {
         .unwrap();
     assert!(filtered.is_empty());
     let filtered = repo
-        .list_items(None, false, Some("older"), FeedItemSort::Newest, 1, 0)
+        .list_items(None, false, false, Some("older"), FeedItemSort::Newest, 1, 0)
         .await
         .unwrap();
     assert_eq!(filtered[0].entry_id, "older-fetch");
@@ -170,14 +193,7 @@ async fn impact_factor_sorts_before_pagination_and_keeps_unranked_items() {
         let feed = repo.create(url, "Generic channel", None).await.unwrap();
         repo.upsert_items(
             feed.id,
-            &[NewFeedItem {
-                entry_id: entry_id.into(),
-                title: format!("Optics {entry_id}"),
-                link: None,
-                summary: None,
-                authors: vec![],
-                published_at: None,
-            }],
+            &[item(entry_id, &format!("Optics {entry_id}"), None, None, vec![], None)],
         )
         .await
         .unwrap();
@@ -194,6 +210,7 @@ async fn impact_factor_sorts_before_pagination_and_keeps_unranked_items() {
             .list_items(
                 None,
                 true,
+                false,
                 Some("optics"),
                 FeedItemSort::ImpactFactor,
                 1,
@@ -220,14 +237,7 @@ async fn upsert_prunes_only_old_seen_unimported_items() {
         .await
         .unwrap();
     let items: Vec<NewFeedItem> = (0..=1001)
-        .map(|i| NewFeedItem {
-            entry_id: format!("entry-{i}"),
-            title: format!("Entry {i}"),
-            link: None,
-            summary: None,
-            authors: vec![],
-            published_at: Some(i),
-        })
+        .map(|i| item(&format!("entry-{i}"), &format!("Entry {i}"), None, None, vec![], Some(i)))
         .collect();
     repo.upsert_items(feed.id, &items).await.unwrap();
     sqlx::query("UPDATE feed_items SET seen = 1 WHERE feed_id = ?1")
@@ -255,14 +265,7 @@ async fn upsert_prunes_only_old_seen_unimported_items() {
 
     repo.upsert_items(
         feed.id,
-        &[NewFeedItem {
-            entry_id: "trigger".into(),
-            title: "Trigger".into(),
-            link: None,
-            summary: None,
-            authors: vec![],
-            published_at: Some(2_000),
-        }],
+        &[item("trigger", "Trigger", None, None, vec![], Some(2_000))],
     )
     .await
     .unwrap();
@@ -343,14 +346,14 @@ async fn repair_default_urls_repoints_legacy_optica_feeds() {
     let current_url = "https://opg.optica.org/rss/optica_feed.xml";
 
     let feed = repo.create(legacy_url, "Optica", None).await.unwrap();
-    let items = vec![NewFeedItem {
-        entry_id: "optica-1".into(),
-        title: "Newest article".into(),
-        link: Some("https://example.com/optica-1".into()),
-        summary: None,
-        authors: vec![],
-        published_at: Some(1_700_000_001),
-    }];
+    let items = vec![item(
+        "optica-1",
+        "Newest article",
+        Some("https://example.com/optica-1"),
+        None,
+        vec![],
+        Some(1_700_000_001),
+    )];
     repo.upsert_items(feed.id, &items).await.unwrap();
 
     let repaired = repo.repair_default_feed_urls().await.unwrap();
@@ -367,4 +370,141 @@ async fn repair_default_urls_repoints_legacy_optica_feeds() {
     assert!(current_id.is_some());
 
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test]
+async fn filters_non_research_items_from_counts_lists_and_backfill_by_default() {
+    let (pool, dir) = temp().await;
+    let repo = FeedRepo::new(&pool);
+    let feed = repo
+        .create("https://www.nature.com/nature.rss", "Nature", None)
+        .await
+        .unwrap();
+
+    let mut review = item("review-1", "Quantum photonics review", None, None, vec![], None);
+    review.article_type = "review".into();
+    review.article_section = Some("Review".into());
+
+    let mut news = item(
+        "news-1",
+        "Daily briefing: lasers",
+        Some("https://www.nature.com/articles/d41586-026-00001-1"),
+        None,
+        vec![],
+        None,
+    );
+    news.article_type = "non_research".into();
+    news.article_section = Some("News".into());
+
+    let research = item(
+        "research-1",
+        "Topological polariton laser",
+        Some("https://www.nature.com/articles/s41586-026-00002-2"),
+        None,
+        vec![],
+        None,
+    );
+
+    // Only scholarly items count as new_items.
+    let new_count = repo
+        .upsert_items(feed.id, &[research, review, news])
+        .await
+        .unwrap();
+    assert_eq!(new_count, 2);
+
+    // Sidebar counts exclude non_research items.
+    let feeds = repo.list().await.unwrap();
+    assert_eq!(feeds[0].total_items, 2);
+    assert_eq!(feeds[0].unread_items, 2);
+
+    // Default listing returns only research & review.
+    let scholarly = repo
+        .list_items(Some(feed.id), false, false, None, FeedItemSort::Newest, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(scholarly.len(), 2);
+    assert!(scholarly.iter().all(|it| it.article_type != "non_research"));
+
+    // Opt-in listing can still inspect non_research items.
+    let all = repo
+        .list_items(Some(feed.id), false, true, None, FeedItemSort::Newest, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(all.len(), 3);
+
+    // Metadata backfill skips non_research items.
+    let unchecked = repo.list_unchecked_items(10).await.unwrap();
+    assert_eq!(unchecked.len(), 2);
+    assert!(unchecked.iter().all(|it| it.article_type != "non_research"));
+
+    pool.close().await;
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn classify_existing_items_reclassifies_legacy_non_research_and_review_rows() {
+    let (pool, dir) = temp().await;
+    let repo = FeedRepo::new(&pool);
+    let feed = repo
+        .create("https://www.nature.com/nature.rss", "Nature", None)
+        .await
+        .unwrap();
+
+    // Simulate legacy rows inserted before 0046 (defaulting to article_type='research', section=NULL).
+    let legacy = vec![
+        item(
+            "legacy-news",
+            "Budget talk",
+            Some("https://www.nature.com/articles/d41586-026-00010-1"),
+            None,
+            vec![],
+            None,
+        ),
+        item(
+            "legacy-correction",
+            "Author Correction: Ultrafast waveguide",
+            Some("https://www.nature.com/articles/s41566-026-00011-2"),
+            None,
+            vec![],
+            None,
+        ),
+        item(
+            "legacy-review",
+            "Integrated photonics: a comprehensive review",
+            Some("https://www.nature.com/articles/s41566-026-00012-3"),
+            None,
+            vec![],
+            None,
+        ),
+        item(
+            "legacy-paper",
+            "Deterministic single-photon source in diamond",
+            Some("https://www.nature.com/articles/s41566-026-00013-4"),
+            None,
+            vec![],
+            None,
+        ),
+    ];
+    repo.upsert_items(feed.id, &legacy).await.unwrap();
+
+    let updated = repo.classify_existing_items().await.unwrap();
+    assert_eq!(updated, 3);
+
+    let feeds = repo.list().await.unwrap();
+    assert_eq!(feeds[0].total_items, 2);
+
+    let scholarly = repo
+        .list_items(Some(feed.id), false, false, None, FeedItemSort::Newest, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(scholarly.len(), 2);
+    assert!(scholarly
+        .iter()
+        .any(|it| it.entry_id == "legacy-review" && it.article_type == "review"));
+    assert!(scholarly
+        .iter()
+        .any(|it| it.entry_id == "legacy-paper" && it.article_type == "research"));
+
+    pool.close().await;
+    std::fs::remove_dir_all(&dir).unwrap();
 }

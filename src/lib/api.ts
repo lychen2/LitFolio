@@ -52,6 +52,7 @@ export type {
   JobRecord,
   JobStatus,
   LlmProfile,
+  LlmProvider,
   LlmTestResult,
   NoteSection,
   Paper,

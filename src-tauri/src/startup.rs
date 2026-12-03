@@ -54,6 +54,7 @@ async fn run_optional_startup_tasks(pool: &Pool, paths: &LibraryPaths, resources
     {
         repair_default_feeds(pool).await;
         seed_default_feeds(pool).await;
+        classify_existing_feed_items(pool).await;
     }
     if let Some(resources) = resources {
         seed_manual_pdfs_if_empty(pool, paths, resources).await;
@@ -81,6 +82,20 @@ async fn seed_default_feeds(pool: &Pool) {
         Ok(seeded) if seeded > 0 => tracing::info!(seeded, "seeded default RSS feeds"),
         Ok(_) => {}
         Err(error) => tracing::warn!(%error, "optional startup task failed: seed default feeds"),
+    }
+}
+
+#[cfg(feature = "plugin-discovery-feeds")]
+async fn classify_existing_feed_items(pool: &Pool) {
+    let feed_repo = storage::FeedRepo::new(pool);
+    match feed_repo.classify_existing_items().await {
+        Ok(updated) if updated > 0 => {
+            tracing::info!(updated, "classified existing RSS feed items");
+        }
+        Ok(_) => {}
+        Err(error) => {
+            tracing::warn!(%error, "optional startup task failed: classify existing feed items");
+        }
     }
 }
 

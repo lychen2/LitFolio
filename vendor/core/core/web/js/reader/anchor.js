@@ -64,8 +64,15 @@
   function zhFor(item) {
     const host = document.getElementById("b-" + item.anchor);
     if (!host) return null;
-    if (item.key) return host.querySelector('.zh[data-key="' + CSS.escape(item.key) + '"]');
-    return PR.$$(".zh", host).find((z) => fullText(z).includes(item.quote)) || host.querySelector(".zh");
+    if (item.key) {
+      const escaped = CSS.escape(item.key);
+      return host.querySelector('.litfolio-sentence-pair[data-key="' + escaped + '"], .zh[data-key="' + escaped + '"]');
+    }
+    const candidates = PR.$$(".litfolio-sentence-pair[data-key], .zh", host);
+    return candidates.find((z) => {
+      const side = PR.noteEl(z, item.side) || z;
+      return fullText(side).includes(item.quote);
+    }) || candidates[0] || null;
   }
   /* 标注挂在原文（side: "en"）还是译文上；找不到原话再到另一边找一次：
      只读原文时划在英文上的旧划线没有 side，翻译后英文挪到了 .en 里 */
@@ -166,6 +173,43 @@
     return out;
   }
 
+  function collectQuoteContent(range, el) {
+    const quoteRange = range.cloneRange();
+    const startMath = (range.startContainer.parentElement || range.startContainer).closest?.('.katex');
+    const endMath = (range.endContainer.parentElement || range.endContainer).closest?.('.katex');
+    if (startMath && el.contains(startMath)) quoteRange.setStartBefore(startMath);
+    if (endMath && el.contains(endMath)) quoteRange.setEndAfter(endMath);
+    if (!el.contains(quoteRange.startContainer)) quoteRange.setStart(el, 0);
+    if (!el.contains(quoteRange.endContainer)) quoteRange.setEnd(el, el.childNodes.length);
+    const content = [];
+    function collect(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.textContent) content.push({ type: 'text', text: node.textContent });
+        return;
+      }
+      if (node.matches?.('.katex')) {
+        const latex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
+        if (latex) { content.push({ type: 'inlineMath', attrs: { latex } }); return; }
+      }
+      if (node.matches?.(SKIP)) return;
+      node.childNodes.forEach(collect);
+    }
+    collect(quoteRange.cloneContents());
+    return content;
+  }
+
+  function sentencePairPartOf(pair, side, range) {
+    const blk = pair.closest(".blk");
+    if (!blk || !pair.dataset.key || pair.querySelector("textarea")) return null;
+    const roots = PR.noteEl(pair, side);
+    if (!roots || !roots.length) return null;
+    const part = PR.selectionPart(roots, range, blk.dataset.id, pair.dataset.key, side === "en" ? "en" : undefined);
+    if (!part) return null;
+    const intersected = roots.filter((r) => range.intersectsNode(r));
+    if (intersected.length === 1) part.quoteContent = collectQuoteContent(range, intersected[0]);
+    return part;
+  }
+
   function readSelection() {
     const web = PR.webReadSelection?.();
     if (web) return web;
@@ -173,6 +217,28 @@
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0);
     const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    // 逐句对照模式下的单句/跨句选区：按起始语言侧聚合同一段落的句子，保证偏移精确且不串语言
+    const sntEl = startEl && startEl.closest("#paper .litfolio-snt-en, #paper .litfolio-snt-zh");
+    const pairEl = sntEl && sntEl.closest(".litfolio-sentence-pair[data-key]");
+    if (sntEl && pairEl) {
+      const side = sntEl.classList.contains("litfolio-snt-en") ? "en" : "zh";
+      const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      const endPair = endEl?.closest?.(".litfolio-sentence-pair[data-key]");
+      let parts;
+      if (endPair === pairEl) {
+        parts = [sentencePairPartOf(pairEl, side, range)];
+      } else {
+        const same = side === "en" ? "#paper .litfolio-sentence-pair[data-key], #paper .en, #paper .math-body"
+          : "#paper .litfolio-sentence-pair[data-key], #paper .zh, #paper .math-body";
+        parts = PR.$$(same).filter((x) => range.intersectsNode(x)).map((x) =>
+          x.classList.contains("litfolio-sentence-pair") ? sentencePairPartOf(x, side, range) : partOf(x, range));
+      }
+      parts = parts.filter(Boolean);
+      if (!parts.length || parts.length > MAX_PARTS) return null;
+      const rect = range.getBoundingClientRect();
+      if (parts.length === 1) return Object.assign(parts[0], { rect });
+      return Object.assign({}, parts[0], { quote: parts.map((p) => p.quote.trim()).join("\n"), parts, rect });
+    }
     // 译文 .zh 和原文 .en 都能划：原文的记 side: "en"（只读原文没译的块，.zh 里排的就是英文）
     const el = startEl && startEl.closest("#paper .zh, #paper .en, #paper .math-body");
     if (!el) return null;
@@ -181,8 +247,10 @@
     else {  // 跨段（#46）：起点在译文就取选中的每段译文，在原文就取原文，夹在中间的另一边不算
       const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
       const textSide = el.classList.contains("math-body") ? endEl?.closest(".zh, .en") : el;
-      const same = (textSide?.classList.contains("en") ? "#paper .en" : "#paper .zh") + ", #paper .math-body";
-      parts = PR.$$(same).filter((x) => range.intersectsNode(x)).map((x) => partOf(x, range));
+      const side = textSide?.classList.contains("en") ? "en" : "zh";
+      const same = (side === "en" ? "#paper .litfolio-sentence-pair[data-key], #paper .en" : "#paper .litfolio-sentence-pair[data-key], #paper .zh") + ", #paper .math-body";
+      parts = PR.$$(same).filter((x) => range.intersectsNode(x)).map((x) =>
+        x.classList.contains("litfolio-sentence-pair") ? sentencePairPartOf(x, side, range) : partOf(x, range));
     }
     parts = parts.filter(Boolean);
     if (!parts.length || parts.length > MAX_PARTS) return null;

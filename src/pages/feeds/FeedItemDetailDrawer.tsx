@@ -11,18 +11,20 @@ import {
 } from "@/lib/api";
 import { useI18n, useT } from "@/i18n/I18nProvider";
 import { llmLanguageNameFor } from "@/i18n/dict";
-import { DetailDrawer } from "@/components/DetailDrawer";
+import { DetailDrawer, type DrawerTransitionOrigin } from "@/components/DetailDrawer";
 import { feedItemToDraft } from "./feedDraft";
 import { upsertFeedImportJob } from "./feedImportJobs";
 
 export function FeedItemDetailDrawer({
   item,
+  origin,
   feedTitle,
   translation,
   onTranslated,
   onClose,
 }: {
   item: FeedItem;
+  origin?: DrawerTransitionOrigin | null;
   feedTitle: string;
   translation: TranslationResult | null;
   onTranslated: (t: TranslationResult) => void;
@@ -48,6 +50,7 @@ export function FeedItemDetailDrawer({
       title={draft.title}
       eyebrow="RSS metadata"
       translatedTitle={translation?.title}
+      origin={origin}
       onClose={onClose}
       actions={
         <DetailActions

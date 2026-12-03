@@ -66,5 +66,9 @@ pub(super) fn row_to_feed_item(row: sqlx::sqlite::SqliteRow) -> Result<FeedItem>
         metadata,
         metadata_source: row.try_get("metadata_source").ok(),
         metadata_checked_at: row.try_get("metadata_checked_at").ok(),
+        article_type: row
+            .try_get::<String, _>("article_type")
+            .unwrap_or_else(|_| "research".to_string()),
+        article_section: row.try_get("article_section").ok(),
     })
 }

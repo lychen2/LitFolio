@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, CheckCircle2, ExternalLink, Languages, Spinner, Rocket,
@@ -12,6 +12,8 @@ import { llmLanguageNameFor } from "@/i18n/dict";
 import { useImportedArxivIds } from "@/hooks/useImportedArxivIds";
 import { CandidateStatusPill } from "@/components/candidates/CandidateStatusPill";
 import { candidateIsHidden, useCandidateLookup } from "@/hooks/useCandidateState";
+import type { DrawerTransitionOrigin } from "@/components/DetailDrawer";
+import { Collapsible } from "@/components/Collapsible";
 
 export function DraftRow({
   draft, rank, filterPattern, translation, onTranslated, onOpen,
@@ -21,11 +23,13 @@ export function DraftRow({
   filterPattern: RegExp | null;
   translation: TranslationResult | null;
   onTranslated: (translation: TranslationResult) => void;
-  onOpen: () => void;
+  onOpen: (origin?: DrawerTransitionOrigin | null) => void;
 }) {
   const qc = useQueryClient();
   const { lang } = useI18n();
   const [saved, setSaved] = useState<Paper | null>(null);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const titleRef = useRef<HTMLButtonElement>(null);
 
   const { data: importedIds } = useImportedArxivIds();
   const { findCandidate } = useCandidateLookup();
@@ -54,8 +58,26 @@ export function DraftRow({
   });
   if (candidateIsHidden(syncedCandidate)) return null;
 
+  function handleOpen() {
+    const rowEl = rowRef.current;
+    if (rowEl) {
+      onOpen({
+        rowRect: rowEl.getBoundingClientRect(),
+        titleRect: titleRef.current?.getBoundingClientRect() ?? null,
+        getReturnRect: () => rowRef.current?.getBoundingClientRect() ?? null,
+        getReturnElement: () => rowRef.current,
+      });
+    } else {
+      onOpen(null);
+    }
+  }
+
   return (
-    <li className="px-6 py-3.5 hover:bg-litera-panel/40 motion-safe:transition-colors max-[640px]:px-4">
+    <li
+      ref={rowRef}
+      data-flip-key={draft.arxiv_id ?? draft.title}
+      className="px-6 py-3.5 hover:bg-litera-panel/40 motion-safe:transition-colors max-[640px]:px-4"
+    >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 max-[640px]:grid-cols-[auto_minmax(0,1fr)]">
         <div className="shrink-0 w-7 text-right font-mono text-[11px] tabular-nums text-litera-mute">
           #{rank}
@@ -68,7 +90,8 @@ export function DraftRow({
           candidateError={candidate.error}
           translateError={translate.error}
           candidateStatus={syncedCandidate?.status ?? null}
-          onOpen={onOpen}
+          titleRef={titleRef}
+          onOpen={handleOpen}
         />
         <DraftActions
           draft={draft}
@@ -87,7 +110,7 @@ export function DraftRow({
 }
 
 function DraftText({
-  draft, filterPattern, translation, addError, candidateError, translateError, candidateStatus, onOpen,
+  draft, filterPattern, translation, addError, candidateError, translateError, candidateStatus, titleRef, onOpen,
 }: {
   draft: ArxivDraft;
   filterPattern: RegExp | null;
@@ -96,6 +119,7 @@ function DraftText({
   candidateError: Error | null;
   translateError: Error | null;
   candidateStatus: CandidateStatus | null;
+  titleRef: RefObject<HTMLButtonElement>;
   onOpen: () => void;
 }) {
   const abstract = draft.abstract_text;
@@ -103,26 +127,31 @@ function DraftText({
   return (
     <div className="min-w-0 flex-1">
       <button
+        ref={titleRef}
         onClick={onOpen}
         className="font-medium text-litera-text leading-snug text-left hover:text-litera-accent [overflow-wrap:anywhere]"
       >
         {highlightMatches(draft.title, filterPattern)}
       </button>
       {candidateStatus && <span className="ml-2 align-middle"><CandidateStatusPill status={candidateStatus} /></span>}
-      {translation?.title && (
-        <div className="text-sm text-litera-accent2 leading-snug mt-1">{translation.title}</div>
-      )}
+      <Collapsible open={Boolean(translation?.title)}>
+        {translation?.title && (
+          <div className="text-sm text-litera-accent2 leading-snug mt-1">{translation.title}</div>
+        )}
+      </Collapsible>
       <DraftMeta draft={draft} filterPattern={filterPattern} />
       {abstract && (
         <p className={`mt-1.5 text-xs leading-relaxed text-litera-text/70 [overflow-wrap:anywhere] ${abstractContext ? "" : "line-clamp-2"}`}>
           {abstractContext ?? abstract}
         </p>
       )}
-      {translation?.abstract_text && (
-        <p className="text-xs text-litera-accent2/90 mt-1.5 line-clamp-3 leading-relaxed">
-          {translation.abstract_text}
-        </p>
-      )}
+      <Collapsible open={Boolean(translation?.abstract_text)}>
+        {translation?.abstract_text && (
+          <p className="text-xs text-litera-accent2/90 mt-1.5 line-clamp-3 leading-relaxed">
+            {translation.abstract_text}
+          </p>
+        )}
+      </Collapsible>
       {translateError && <RowError error={translateError} />}
       {addError && <RowError error={addError} />}
       {candidateError && <RowError error={candidateError} />}

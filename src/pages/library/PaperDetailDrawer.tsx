@@ -47,12 +47,12 @@ export function PaperDetailDrawer({
           </button>
           <details className="relative">
             <summary className="litera-btn cursor-pointer list-none text-xs">{t("paper.detail.more")}</summary>
-            <div className="absolute z-10 mt-2 grid w-52 gap-1 rounded-lg border border-litera-line bg-litera-paper p-2 shadow-xl">
+            <div className="litera-popover-panel absolute z-10 mt-2 grid w-52 gap-1 rounded-lg border border-litera-line bg-litera-paper p-2 shadow-xl">
               <p className="px-2 pt-1 text-xs text-litera-mute">AI</p>
-              <button type="button" className="litera-btn text-xs" onClick={() => onAction("translate-metadata")}>
+              <button type="button" className="litera-btn litera-menu-item justify-start text-xs" onClick={() => onAction("translate-metadata")}>
                 <Languages className="h-3.5 w-3.5" /> {t("paper.detail.translateTitleAbstract")}
               </button>
-              <button type="button" className="litera-btn text-xs" onClick={() => onAction("export")}>
+              <button type="button" className="litera-btn litera-menu-item justify-start text-xs" onClick={() => onAction("export")}>
                 <Download className="h-3.5 w-3.5" /> {t("citations.title")}
               </button>
             </div>

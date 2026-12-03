@@ -297,6 +297,8 @@ mod tests {
             metadata: None,
             metadata_source: None,
             metadata_checked_at: None,
+            article_type: "research".into(),
+            article_section: None,
         }
     }
 

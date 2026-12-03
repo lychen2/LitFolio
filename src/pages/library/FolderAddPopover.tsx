@@ -82,7 +82,7 @@ export function FolderAddPopover({
         <div
           ref={panelRef}
           style={{ position: "fixed", top: coords.top, left: coords.left }}
-          className="z-50 w-56 max-h-72 overflow-auto bg-litera-paper border border-litera-line rounded shadow-xl py-1"
+          className="litera-popover-panel z-50 w-56 max-h-72 overflow-auto bg-litera-paper border border-litera-line rounded-lg shadow-xl py-1"
         >
           {folders.length === 0 ? (
             <div className="px-2 py-1.5 text-[11px] text-litera-mute">{t("folders.noCategoriesYet")}</div>
@@ -93,7 +93,7 @@ export function FolderAddPopover({
                 <button
                   key={folder.id}
                   onClick={() => onToggle(folder.id)}
-                  className="w-full text-left flex items-center gap-1.5 px-2 py-1 text-[11px] hover:bg-litera-panel"
+                  className="litera-menu-item w-full text-left flex items-center justify-start gap-1.5 px-2 py-1 text-[11px] hover:bg-litera-panel"
                 >
                   <span className="w-3 h-3 rounded-sm border border-litera-line flex items-center justify-center shrink-0">
                     {checked && <Check className="h-2.5 w-2.5 text-litera-accent" />}

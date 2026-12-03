@@ -20,6 +20,8 @@ export interface FeedWithCounts extends Feed {
 
 export type FeedItemSort = "newest" | "oldest" | "title" | "unread" | "impact_factor";
 
+export type FeedArticleType = "research" | "review" | "non_research";
+
 export interface FeedItem {
   id: string;
   feed_id: number;
@@ -35,6 +37,8 @@ export interface FeedItem {
   metadata: ArxivDraft | null;
   metadata_source: string | null;
   metadata_checked_at: number | null;
+  article_type: FeedArticleType;
+  article_section: string | null;
 }
 
 export interface FeedRefreshResult {

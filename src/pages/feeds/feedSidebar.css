@@ -1,0 +1,83 @@
+.feed-source-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--litera-radius-sm);
+  background: color-mix(in srgb, var(--litera-accent) 13%, transparent);
+  opacity: 0;
+  will-change: transform;
+}
+
+.feed-source-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.feed-source-button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--litera-space-2);
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: var(--litera-space-1) var(--litera-space-3);
+  border-radius: var(--litera-radius-sm);
+  color: var(--litera-text);
+  font-size: .875rem;
+  text-align: start;
+  transition: background-color 140ms var(--ease-out-quart), color 140ms var(--ease-out-quart);
+}
+
+.feed-source-button:hover { background: var(--litera-surface-2); }
+.feed-source-button[aria-current] {
+  background: color-mix(in srgb, var(--litera-accent) 13%, transparent);
+  color: var(--litera-accent);
+  font-weight: 600;
+}
+.litera-feed-sources-animated .feed-source-button[aria-current] {
+  background: transparent;
+}
+
+.feed-source-confirm {
+  transform-origin: right center;
+  animation: litera-menu-in 190ms var(--ease-continuous) both;
+}
+
+.feed-source-summary {
+  width: 100%;
+  margin-bottom: var(--litera-space-2);
+  font-weight: 600;
+}
+
+.feed-source-count {
+  flex: none;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--litera-mute);
+}
+.feed-source-count strong { color: var(--litera-accent); }
+
+@media (hover: hover) and (pointer: fine) {
+  .feed-source-remove { opacity: 0; pointer-events: none; }
+  .feed-source-row:is(:hover, :focus-within) .feed-source-remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .feed-source-row button, .feed-source-summary { min-height: var(--litera-target-touch); }
+  .feed-source-row button:not(.feed-source-button) { min-width: var(--litera-target-touch); }
+}
+
+@media (forced-colors: active) {
+  .feed-source-button[aria-current] { outline: 1px solid Highlight; }
+}

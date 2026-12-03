@@ -103,7 +103,7 @@ export function ThemePicker() {
                   radios?.[targetIndex]?.focus();
                 }}
                 className={
-                  "grid min-h-[76px] grid-cols-[2.75rem_1fr] items-center gap-3 rounded-[var(--litera-radius)] border p-3 text-left transition-colors " +
+                  "grid min-h-[76px] grid-cols-[2.75rem_1fr] items-center gap-3 rounded-[var(--litera-radius)] border p-3 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected
                     ? "border-litera-accent bg-[var(--litera-selected)]"
                     : "border-litera-border bg-litera-paper hover:border-litera-border-strong")
@@ -145,7 +145,7 @@ export function ThemePicker() {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setFont(option.id)}
                 className={
-                  "group flex flex-col justify-between rounded-[var(--litera-radius)] border p-3 text-left transition-all " +
+                  "group flex flex-col justify-between rounded-[var(--litera-radius)] border p-3 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected
                     ? "border-litera-accent bg-litera-accent/15"
                     : "border-litera-border bg-litera-surface hover:border-litera-border-strong hover:bg-litera-surface2 hover:translate-y-[-1px]")
@@ -184,7 +184,7 @@ export function ThemePicker() {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setFontSize(option.id)}
                 className={
-                  "group flex min-h-[56px] items-center justify-between rounded-[var(--litera-radius)] border px-3.5 py-2.5 text-left transition-all " +
+                  "group flex min-h-[56px] items-center justify-between rounded-[var(--litera-radius)] border px-3.5 py-2.5 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected
                     ? "border-litera-accent bg-litera-accent/15"
                     : "border-litera-border bg-litera-surface hover:border-litera-border-strong hover:bg-litera-surface2 hover:translate-y-[-1px]")

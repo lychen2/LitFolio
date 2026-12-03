@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui";
 import { api, type LlmConfig } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import { formatAcpCommandLine } from "./acpPresets";
 
 const NETWORK_FEATURES = [
   "settings.privacy.network.llm",
@@ -179,8 +180,12 @@ function activeLlmProfile(config?: LlmConfig) {
   return config.profiles.find((profile) => profile.name === config.active) ?? config.profiles[0] ?? null;
 }
 
-function endpointText(profile: ReturnType<typeof activeLlmProfile>, emptyText: string) {
+export function endpointText(profile: ReturnType<typeof activeLlmProfile>, emptyText: string) {
   if (!profile) return emptyText;
+  if (profile.provider === "acp") {
+    const cmd = formatAcpCommandLine(profile);
+    return `ACP (${cmd}) · ${profile.chat_model || "default"}`;
+  }
   return `${profile.base_url} · ${profile.chat_model}`;
 }
 

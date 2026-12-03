@@ -79,7 +79,7 @@ export function FolderTree({
             <CreateButton parentId={folder.id} create={create} variant="row" />
             <button
               onClick={() => onDelete(folder.id)}
-              className="p-1 text-litera-mute hover:text-litera-error opacity-0 group-hover:opacity-100"
+              className="p-1 text-litera-mute hover:text-litera-error opacity-0 transition-opacity duration-150 group-hover:opacity-100"
               title={t("folders.deleteFolder")}
             >
               <Trash2 className="h-3 w-3" />
@@ -128,7 +128,7 @@ export function CreateButton({
           if (e.key === "Escape") setOpen(false);
         }}
         onBlur={() => setOpen(false)}
-        className="litera-input py-0.5 text-[11px] w-28"
+        className="litera-input litera-inline-reveal py-0.5 text-[11px] w-28"
         placeholder={parentId == null ? t("folders.rootNamePlaceholder") : t("folders.childNamePlaceholder")}
       />
     );
@@ -151,16 +151,18 @@ export function FolderButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-current={active ? "true" : undefined}
       className={
-        "flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1.5 rounded text-xs text-left " +
-        (active ? "bg-litera-accent/15 text-litera-accent" : "text-litera-text/75 hover:bg-litera-panel")
+        "relative z-[1] flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1.5 rounded text-xs text-left transition-[color,background-color,transform] duration-150 active:scale-[0.985] " +
+        (active ? "font-medium text-litera-accent" : "text-litera-text/75 hover:bg-litera-panel/70 hover:text-litera-text")
       }
       style={{ marginLeft: depth * 14 }}
     >
       <Folder className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate">{label}</span>
-      {count != null && <span className="ml-auto text-[10px] text-litera-mute">{count}</span>}
+      {count != null && <span className="ml-auto text-[10px] tabular-nums text-litera-mute">{count}</span>}
     </button>
   );
 }
@@ -192,7 +194,7 @@ function CreateChildButton({ pending, onOpen }: { pending: boolean; onOpen: () =
     <button
       onClick={onOpen}
       disabled={pending}
-      className="p-1 text-litera-mute hover:text-litera-text opacity-0 group-hover:opacity-100"
+      className="p-1 text-litera-mute hover:text-litera-text opacity-0 transition-opacity duration-150 group-hover:opacity-100"
       title={t("folders.createChild")}
     >
       {pending ? <Spinner className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}

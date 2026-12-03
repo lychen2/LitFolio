@@ -25,6 +25,7 @@ export function FeedsPage() {
   const t = useT();
   const [selectedFeedId, setSelectedFeedId] = useState<number | null>(null);
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [onlyResearch, setOnlyResearch] = useState(true);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<FeedItemSort>("newest");
   const keyword = filter.trim();
@@ -60,11 +61,12 @@ export function FeedsPage() {
     refetchIntervalInBackground: false,
   });
   const itemsQ = useQuery({
-    queryKey: ["feed-items", selectedFeedId, onlyUnread, keyword, sort],
+    queryKey: ["feed-items", selectedFeedId, onlyUnread, onlyResearch, keyword, sort],
     queryFn: () =>
       api.feedItemsList({
         feedId: selectedFeedId,
         onlyUnread,
+        includeNonResearch: !onlyResearch,
         keyword,
         sort,
         limit: 100,
@@ -96,6 +98,8 @@ export function FeedsPage() {
       <ItemsToolbar
         onlyUnread={onlyUnread}
         onOnlyUnread={setOnlyUnread}
+        onlyResearch={onlyResearch}
+        onOnlyResearch={setOnlyResearch}
         filter={filter}
         onFilter={setFilter}
         sort={sort}
@@ -132,14 +136,22 @@ export function FeedsPage() {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {isCompact ? (
           <>
-            {feedSidebarOpen && (
-              <>
-                <button type="button" aria-label={t("common.close")} onClick={() => setFeedSidebarOpen(false)} className="absolute inset-0 z-20 bg-litera-ink/45" />
-                <div className="absolute inset-y-0 left-0 z-30 w-[270px] max-w-full border-r border-litera-border bg-litera-paper shadow-2xl">
-                  {sidebar}
-                </div>
-              </>
-            )}
+            <button
+              type="button"
+              tabIndex={feedSidebarOpen ? 0 : -1}
+              aria-hidden={!feedSidebarOpen || undefined}
+              aria-label={t("common.close")}
+              data-open={feedSidebarOpen ? "true" : "false"}
+              onClick={() => setFeedSidebarOpen(false)}
+              className="litera-compact-drawer-backdrop absolute inset-0 z-20 bg-litera-ink/45"
+            />
+            <div
+              aria-hidden={!feedSidebarOpen || undefined}
+              data-open={feedSidebarOpen ? "true" : "false"}
+              className="litera-compact-drawer absolute inset-y-0 left-0 z-30 w-[270px] max-w-full border-r border-litera-border bg-litera-paper shadow-2xl"
+            >
+              {sidebar}
+            </div>
             {articles}
           </>
         ) : (

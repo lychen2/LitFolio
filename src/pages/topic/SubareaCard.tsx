@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { BookOpenText, Calendar, ChevronDown, ChevronRight, Star } from "@/components/icons";
+import { BookOpenText, Calendar, ChevronRight, Star } from "@/components/icons";
 import type { SurveySubareaResult } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import { Collapsible } from "@/components/Collapsible";
 import { SurveyPaperRow } from "./SurveyPaperRow";
 
 interface Props {
@@ -31,7 +32,7 @@ export function SubareaCard({ subarea, initialOpen = true, onToggleMustRead, onS
         aria-expanded={open}
       >
         <span className="text-litera-mute">
-          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          <ChevronRight className="litera-chevron h-4 w-4" data-open={open ? "true" : "false"} />
         </span>
         <BookOpenText className="h-4 w-4 text-litera-accent shrink-0" />
         <div className="flex-1 min-w-0">
@@ -45,7 +46,7 @@ export function SubareaCard({ subarea, initialOpen = true, onToggleMustRead, onS
           </div>
         </div>
       </header>
-      {open && (
+      <Collapsible open={open}>
         <div className="border-t border-litera-line/40">
           {onSummaryChange ? (
             <div className="px-5 py-3">
@@ -86,7 +87,7 @@ export function SubareaCard({ subarea, initialOpen = true, onToggleMustRead, onS
             </ul>
           )}
         </div>
-      )}
+      </Collapsible>
     </article>
   );
 }

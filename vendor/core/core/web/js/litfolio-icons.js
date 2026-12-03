@@ -114,6 +114,7 @@ import { kubaiImages } from "../kubai/paint.js";
   }
 
   function decorate(node) {
+    if (node.closest?.(".dock-tab-close, .dock-add, .tab-close")) return;
     if (node.matches("svg[data-pr-icon]")) {
       const name = node.dataset.prIcon;
       if (name === "star" && node.closest('[data-d="star"]')) paint(node, "star-off", "star");

@@ -36,6 +36,7 @@ export const knowledgeApi = {
   feedItemsList: (params: {
     feedId?: number | null;
     onlyUnread?: boolean;
+    includeNonResearch?: boolean;
     keyword?: string;
     sort?: FeedItemSort;
     limit?: number;
@@ -46,6 +47,7 @@ export const knowledgeApi = {
       {
         feedId: params.feedId ?? null,
         onlyUnread: params.onlyUnread ?? null,
+        includeNonResearch: params.includeNonResearch ?? null,
         keyword: params.keyword ?? null,
         sort: params.sort ?? null,
         limit: params.limit ?? null,

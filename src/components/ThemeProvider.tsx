@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { prefersReducedMotion } from "@/hooks/useSlidingIndicator";
 import {
   applyTheme,
   persistTheme,
@@ -74,16 +75,43 @@ export function ThemeProvider({
     persistFontSize(fontSize);
   }, [fontSize]);
 
+  const transitionTimerRef = useRef<number | null>(null);
+  const triggerThemeTransition = useCallback(() => {
+    if (typeof document === "undefined" || prefersReducedMotion()) return;
+    const root = document.documentElement;
+    root.classList.add("litera-theme-transition");
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      root.classList.remove("litera-theme-transition");
+      transitionTimerRef.current = null;
+    }, 220);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      if (typeof document !== "undefined") {
+        document.documentElement.classList.remove("litera-theme-transition");
+      }
+    };
+  }, []);
+
   const setTheme = useCallback((nextTheme: ThemeId) => {
+    triggerThemeTransition();
     applyTheme(nextTheme);
     persistTheme(nextTheme);
     setThemeState(nextTheme);
-  }, []);
+  }, [triggerThemeTransition]);
 
   const setModePreference = useCallback((preference: ThemeModePreference) => {
+    triggerThemeTransition();
     persistThemeMode(preference);
     setModePreferenceState(preference);
-  }, []);
+  }, [triggerThemeTransition]);
 
   const setFont = useCallback((nextFont: FontId) => {
     applyFont(nextFont);

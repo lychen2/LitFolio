@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Atom, Spinner, RefreshCw, Search, ChevronDown, ChevronRight,
+  Atom, Spinner, RefreshCw, Search, ChevronRight,
   ChevronsDown, PanelLeft, X,
   XCircle,
 } from "@/components/icons";
@@ -16,6 +16,9 @@ import { llmLanguageNameFor } from "@/i18n/dict";
 import { PageHeader } from "@/components/PageHeader";
 import { PageToolbar } from "@/components/PageToolbar";
 import { useNarrowLayout } from "@/hooks/useNarrowLayout";
+import { Collapsible } from "@/components/Collapsible";
+import { useFlipList } from "@/hooks/useFlipList";
+import type { DrawerTransitionOrigin } from "@/components/DetailDrawer";
 import "./browse/browseDiscovery.css";
 
 const DEFAULT_CATEGORY = "physics.optics";
@@ -50,9 +53,11 @@ export function BrowsePage() {
   });
   const drafts = results.data?.pages.flat() ?? [];
   const exhausted = results.isSuccess && !results.hasNextPage;
-  const [preview, setPreview] = useState<ArxivDraft | null>(null);
+  const [preview, setPreview] = useState<{ draft: ArxivDraft; origin: DrawerTransitionOrigin | null } | null>(null);
   const [translations, setTranslations] = useState<Map<string, TranslationResult>>(new Map());
   const translationTargetLang = llmLanguageNameFor(lang);
+  const listRef = useRef<HTMLUListElement>(null);
+  const recentRef = useRef<HTMLDivElement>(null);
 
   function selectCategory(input: string) {
     const next = input.trim();
@@ -77,6 +82,10 @@ export function BrowsePage() {
       )
     : drafts;
 
+  const listOrderKey = `${category}|${filtered.map((d) => d.arxiv_id ?? d.title).join("|")}`;
+  useFlipList(listRef, listOrderKey, { animateInsert: false });
+  useFlipList(recentRef, recentCategories.join("|"), { durationMs: 200, animateInsert: false });
+
   function toggleGroup(label: string) {
     setOpenGroups((s) => {
       const n = new Set(s);
@@ -92,11 +101,26 @@ export function BrowsePage() {
   return (
     <section className="h-full flex flex-col overflow-hidden">
       <div className="relative flex flex-1 overflow-hidden">
-      {categoryOpen && <button type="button" aria-label={t("common.close")} onClick={() => setCategoryOpen(false)} className="absolute inset-0 z-20 hidden bg-litera-ink/45 max-[900px]:block" />}
+      {isCompact && (
+        <button
+          type="button"
+          aria-label={t("common.close")}
+          aria-hidden={!categoryOpen || undefined}
+          tabIndex={categoryOpen ? 0 : -1}
+          onClick={() => setCategoryOpen(false)}
+          data-open={categoryOpen ? "true" : "false"}
+          className="litera-compact-drawer-backdrop absolute inset-0 z-20 bg-litera-ink/45"
+        />
+      )}
       {/* sidebar: category tree */}
-      {(!isCompact || categoryOpen) && (
       <aside
-        className={`w-[240px] shrink-0 overflow-auto border-r border-litera-border bg-litera-paper/35 motion-safe:transition-transform motion-safe:duration-200 max-[900px]:absolute max-[900px]:inset-y-0 max-[900px]:left-0 max-[900px]:z-30 max-[900px]:w-[270px] max-[900px]:max-w-full max-[900px]:bg-litera-paper max-[900px]:shadow-2xl ${categoryOpen ? "max-[900px]:translate-x-0" : "max-[900px]:-translate-x-full"}`}
+        data-open={isCompact ? (categoryOpen ? "true" : "false") : undefined}
+        aria-hidden={isCompact && !categoryOpen ? true : undefined}
+        className={
+          isCompact
+            ? "litera-compact-drawer absolute inset-y-0 left-0 z-30 w-[270px] max-w-full overflow-auto border-r border-litera-border bg-litera-paper shadow-2xl"
+            : "w-[240px] shrink-0 overflow-auto border-r border-litera-border bg-litera-paper/35"
+        }
       >
         <div className="hidden items-center justify-between border-b border-litera-border px-3 py-2 max-[900px]:flex">
           <span className="litera-section-label">{t("browse.categories")}</span>
@@ -129,13 +153,15 @@ export function BrowsePage() {
             return (
               <div key={g.label} className="mb-1">
                 <button
+                  type="button"
+                  aria-expanded={open}
                   onClick={() => toggleGroup(g.label)}
                   className="flex items-center gap-1 w-full px-2 py-1 text-xs text-litera-text/80 hover:text-litera-text"
                 >
-                  {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                  <ChevronRight className="litera-chevron h-3 w-3" data-open={open ? "true" : "false"} />
                   <span className="font-medium uppercase tracking-wider text-[10px]">{g.label}</span>
                 </button>
-                {open && (
+                <Collapsible open={open}>
                   <ul className="ml-3 mt-0.5 space-y-0.5">
                     {g.categories.map((c) => (
                       <li key={c.id}>
@@ -157,13 +183,12 @@ export function BrowsePage() {
                       </li>
                     ))}
                   </ul>
-                )}
+                </Collapsible>
               </div>
             );
           })}
         </nav>
       </aside>
-      )}
 
       {/* main */}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -196,13 +221,14 @@ export function BrowsePage() {
           </button>
         </PageToolbar>
         {recentCategories.length > 1 && (
-          <div role="group" aria-labelledby="browse-recent-categories" className="browse-recent-categories">
+          <div ref={recentRef} role="group" aria-labelledby="browse-recent-categories" className="browse-recent-categories">
             <span id="browse-recent-categories" className="litera-section-label">
               {lang === "zh" ? "最近分类" : "Recent categories"}
             </span>
             {recentCategories.map((id) => (
               <button
                 key={id}
+                data-flip-key={id}
                 type="button"
                 className="browse-recent-category litera-btn font-mono text-xs"
                 aria-pressed={id === category}
@@ -227,7 +253,7 @@ export function BrowsePage() {
               {filterPattern ? t("browse.noMatchFiltered") : t("browse.noResults")}
             </div>
           ) : (
-            <ul className="divide-y divide-litera-line">
+            <ul ref={listRef} className="divide-y divide-litera-line">
               {filtered.map((draft, index) => (
                 <DraftRow
                   key={(draft.arxiv_id ?? "") + index}
@@ -236,7 +262,7 @@ export function BrowsePage() {
                   rank={index + 1}
                   translation={translations.get(draftTranslationKey(draft, translationTargetLang)) ?? null}
                   onTranslated={(result) => applyTranslation(draft, result)}
-                  onOpen={() => setPreview(draft)}
+                  onOpen={(origin) => setPreview({ draft, origin: origin ?? null })}
                 />
               ))}
             </ul>
@@ -261,9 +287,10 @@ export function BrowsePage() {
       </div>
       {preview && (
         <DraftDetailDrawer
-          draft={preview}
-          translation={translations.get(draftTranslationKey(preview, translationTargetLang)) ?? null}
-          onTranslated={(result) => applyTranslation(preview, result)}
+          draft={preview.draft}
+          origin={preview.origin}
+          translation={translations.get(draftTranslationKey(preview.draft, translationTargetLang)) ?? null}
+          onTranslated={(result) => applyTranslation(preview.draft, result)}
           onClose={() => setPreview(null)}
         />
       )}

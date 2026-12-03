@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useFlipList } from "@/hooks/useFlipList";
 import {
   Archive,
   ClipboardCopy,
@@ -43,10 +44,12 @@ export function CandidateInboxPage() {
     queryKey: ["candidates", "list"],
     queryFn: () => api.candidatesList(false),
   });
+  const listRef = useRef<HTMLUListElement>(null);
   const selectedCandidates = useMemo(
     () => (data ?? []).filter((candidate) => selected.has(candidate.id)),
     [data, selected]
   );
+  useFlipList(listRef, (data ?? []).map((c) => c.id).join(","), { animateInsert: false });
 
   function toggleCandidate(id: number, checked: boolean) {
     setSelected((current) => {
@@ -76,7 +79,7 @@ export function CandidateInboxPage() {
             <Spinner className="h-5 w-5 animate-spin" />
           </div>
         ) : data && data.length > 0 ? (
-          <ul className="divide-y divide-litera-line">
+          <ul ref={listRef} className="divide-y divide-litera-line">
             {data.map((candidate) => (
               <CandidateRow
                 key={candidate.id}
@@ -195,7 +198,7 @@ function CandidateRow({
   const importHref = importUrl(candidate);
 
   return (
-    <li className="border-b border-litera-border/70 px-5 py-3.5 transition-colors hover:bg-litera-surface/70">
+    <li data-flip-key={String(candidate.id)} className="border-b border-litera-border/70 px-5 py-3.5 transition-colors hover:bg-litera-surface/70">
       <div className="flex items-start gap-3">
         <input
           type="checkbox"

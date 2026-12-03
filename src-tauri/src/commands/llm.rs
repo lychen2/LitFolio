@@ -8,8 +8,8 @@ use std::sync::Arc;
 use tauri::State;
 
 use crate::ai::{
-    chat_complete_with_task_kind, list_models, load_config, pull_model, save_config, ChatMessage,
-    LlmConfig, LlmProfile,
+    acp, chat_complete_with_task_kind, list_models, load_config, pull_model, save_config,
+    ChatMessage, LlmConfig, LlmProfile, LlmProvider,
 };
 
 use super::AppState;
@@ -33,7 +33,10 @@ pub async fn llm_save_config(
     config: LlmConfig,
 ) -> Result<(), String> {
     save_config(&state.paths, &config).map_err(|e| e.to_string())?;
-    service.refresh_profile(&state).await.map_err(|e| format!("{e:#}"))
+    service
+        .refresh_profile(&state)
+        .await
+        .map_err(|e| format!("{e:#}"))
 }
 
 #[tauri::command]
@@ -84,6 +87,14 @@ pub async fn llm_pull_model(
     pull_model(&state.http, &profile, &model)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn llm_acp_authenticate(profile: LlmProfile) -> Result<String, String> {
+    if profile.provider != LlmProvider::Acp {
+        return Err("仅 ACP 接入方式支持本机 CLI 授权登录".to_string());
+    }
+    acp::authenticate(&profile).await.map_err(|e| e.to_string())
 }
 
 /// Cancel one in-flight core AI Reading dispatch by its execution-record id.

@@ -5,7 +5,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
-import { Check, ChevronDown, ChevronRight, ExternalLink, Globe, Languages, Network, Plus, Search, Spinner, X } from "@/components/icons";
+import { Collapsible } from "@/components/Collapsible";
+import { useFlipList } from "@/hooks/useFlipList";
+import { Check, ChevronRight, ExternalLink, Globe, Languages, Network, Plus, Search, Spinner, X } from "@/components/icons";
 import { Button, IconButton, Input } from "@/components/ui";
 import { useI18n, useT } from "@/i18n/I18nProvider";
 import { formatMessage } from "@/i18n/format";
@@ -32,7 +34,9 @@ export default function LiteratureNetworkPage() {
   const pickerId = useId();
   const [seeds, setSeeds] = useState<Paper[]>([]);
   const [pickerOpen, setPickerOpen] = useState(true);
+  const seedChipsRef = useRef<HTMLUListElement>(null);
   const requesting = useRef(false);
+  useFlipList(seedChipsRef, seeds.map((seed) => seed.id).join("|"), { durationMs: 220, animateInsert: true });
   const discovery = useMutation({
     mutationFn: loadLiteratureNetwork,
     networkMode: "always",
@@ -71,8 +75,8 @@ export default function LiteratureNetworkPage() {
               <p className="literature-network__note">{copy.seedHint}</p>
             </div>
             <div className="literature-network__actions">
-              <Button aria-controls={pickerOpen ? pickerId : undefined} aria-expanded={pickerOpen} onClick={() => setPickerOpen(!pickerOpen)}>
-                {pickerOpen ? <ChevronDown aria-hidden="true" /> : <Plus aria-hidden="true" />} {copy.picker}
+              <Button aria-controls={pickerId} aria-expanded={pickerOpen} onClick={() => setPickerOpen(!pickerOpen)}>
+                <ChevronRight className="litera-chevron" data-open={pickerOpen ? "true" : "false"} aria-hidden="true" /> {copy.picker}
               </Button>
               <Button variant="primary" onClick={discover} disabled={seeds.length === 0 || discovery.isPending}>
                 {discovery.isPending ? <Spinner className="h-4 w-4" /> : <Globe aria-hidden="true" />}
@@ -82,9 +86,9 @@ export default function LiteratureNetworkPage() {
           </div>
           <div className="literature-network__seed-selection">
             <p className="literature-network__note" role="status">{formatMessage(copy.seedCount, { count: seeds.length })}</p>
-            {seeds.length > 0 && <ul className="literature-network__seed-chips">
+            {seeds.length > 0 && <ul ref={seedChipsRef} className="literature-network__seed-chips">
               {seeds.map((seed) => (
-                <li key={seed.id} className="literature-network__seed-chip">
+                <li key={seed.id} data-flip-key={seed.id} className="literature-network__seed-chip">
                   <span title={seed.title}>{seed.title}</span>
                   <IconButton size="sm" label={formatMessage(copy.removeSeed, { title: seed.title })} disabled={discovery.isPending} onClick={() => toggleSeed(seed)}>
                     <X aria-hidden="true" />
@@ -94,7 +98,9 @@ export default function LiteratureNetworkPage() {
             </ul>}
           </div>
           <p className="literature-network__note">{copy.discoveryHint}</p>
-          {pickerOpen && <SeedPicker id={pickerId} seeds={seeds} onToggle={toggleSeed} disabled={discovery.isPending} copy={copy} />}
+          <Collapsible open={pickerOpen}>
+            <SeedPicker id={pickerId} seeds={seeds} onToggle={toggleSeed} disabled={discovery.isPending} copy={copy} />
+          </Collapsible>
         </section>
 
         {discovery.isPending && <p className="literature-network__notice" role="status">{copy.discovering}</p>}
@@ -186,6 +192,8 @@ function NetworkResults({ result, copy }: { result: LiteratureNetwork; copy: Net
   const visibleIds = useMemo(() => new Set(result.nodes.filter((node) => !topic
     || (topic === "unclassified" ? node.groupId === null : `group:${node.groupId}` === topic)).map(({ id }) => id)), [result.nodes, topic]);
   const visiblePapers = useMemo(() => displayResult.nodes.filter(({ id }) => visibleIds.has(id)), [displayResult.nodes, visibleIds]);
+  const paperListRef = useRef<HTMLUListElement>(null);
+  useFlipList(paperListRef, visiblePapers.map((n) => n.id).join("|"), { durationMs: 240, animateInsert: false });
   const nodes = useMemo(() => new Map(displayResult.nodes.map((node) => [node.id, node])), [displayResult.nodes]);
   const pairs = useMemo(() => groupRelationships(displayResult.edges), [displayResult.edges]);
   const visiblePairs = useMemo(() => pairs.filter(({ source, target }) => visibleIds.has(source) && visibleIds.has(target)), [pairs, visibleIds]);
@@ -257,9 +265,9 @@ function NetworkResults({ result, copy }: { result: LiteratureNetwork; copy: Net
           </div>
           {!hasRelated && <p className="literature-network__notice" role="status">{copy.noCandidates}</p>}
           {!selected && !selectedPair && <p className="literature-network__paper-hint literature-network__note">{copy.graphSelectHint}</p>}
-          <ul className="literature-network__paper-list">
+          <ul ref={paperListRef} className="literature-network__paper-list">
             {visiblePapers.map((node) => (
-              <li key={node.id}>
+              <li key={node.id} data-flip-key={node.id}>
                 <button type="button" className="literature-network__paper" aria-pressed={selectedId === node.id && !selectedPair}
                   onClick={() => setSelected(node)}>
                   <span className="literature-network__dot" data-seed={node.isSeed} aria-hidden="true" />

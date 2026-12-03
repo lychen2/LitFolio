@@ -4,7 +4,7 @@
   PR.editingKey = null;
   const draftKey = (key) => "pr-draft-" + PR.paperKey + "-" + key;
 
-  PR.editZh = function (zh) {
+  PR.editZh = function (zh, focusSentence) {
     if (PR.editingKey) return;
     PR.hideBlockbar && PR.hideBlockbar();
     const key = zh.dataset.key;
@@ -20,7 +20,7 @@
       '<span class="grow"></span>' + (edited ? '<button data-e="revert">' + PR.t("恢复译者稿") + "</button>" : "") +
       '<button data-e="cancel">' + PR.t("取消") + '</button><button data-e="save" class="primary">' + PR.t("保存") + "</button>");
     const webMount = PR.webEditorMount?.(key);
-    const sentenceEditor = webMount ? null : PR.mountSentenceEditor?.(zh, bar, current, hasDraft ? draft : null);
+    const sentenceEditor = webMount ? null : PR.mountSentenceEditor?.(zh, bar, current, hasDraft ? draft : null, focusSentence);
     const inputs = sentenceEditor?.inputs || [];
     if (!sentenceEditor) {
       const wrapEl = PR.el("div", { class: "editor-wrap" });
@@ -36,7 +36,7 @@
       PR.autosize(input);
       input.addEventListener("input", () => { PR.autosize(input); saveDraft(); PR.layoutMargin(); });
     }
-    inputs[0].focus();
+    (inputs[sentenceEditor?.focusIndex ?? 0] || inputs[0]).focus();
 
     const finish = (action) => {
       saveDraft.cancel();
@@ -69,11 +69,13 @@
   };
 
   document.addEventListener("dblclick", (e) => {
-    const zh = e.target.closest("#paper .zh[data-key]");
+    const zh = e.target.closest("#paper .litfolio-sentence-pair[data-key], #paper .zh[data-key]");
     if (!zh || e.target.closest("a, button, textarea") || zh.closest(".blk-references")) return;
+    const row = e.target.closest(".litfolio-sent-row[data-s]");
+    const sentIdx = row ? Number(row.dataset.s) : undefined;
     getSelection().removeAllRanges();
     PR.$("#selbar").classList.remove("open");
-    PR.editZh(zh);
+    PR.editZh(zh, Number.isInteger(sentIdx) ? sentIdx : undefined);
   });
 
   /* 我改过、译者稿后来又变了 */

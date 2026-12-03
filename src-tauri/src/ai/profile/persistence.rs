@@ -33,6 +33,10 @@ pub fn load_config(paths: &LibraryPaths) -> Result<LlmConfig> {
 fn hydrate_profile_keys(cfg: &mut LlmConfig) -> Vec<String> {
     let mut migrated_names: Vec<String> = Vec::new();
     for profile in &mut cfg.profiles {
+        if profile.provider == super::LlmProvider::Acp {
+            profile.api_key.clear();
+            continue;
+        }
         if profile.api_key.is_empty() {
             read_keychain_key(profile);
             continue;
@@ -134,6 +138,10 @@ pub fn save_config(paths: &LibraryPaths, cfg: &LlmConfig) -> Result<()> {
     }
     let mut to_persist = cfg.clone();
     for profile in &mut to_persist.profiles {
+        if profile.provider == super::LlmProvider::Acp {
+            profile.api_key.clear();
+            continue;
+        }
         if profile.api_key.is_empty() {
             continue;
         }

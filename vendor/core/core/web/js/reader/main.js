@@ -13,15 +13,33 @@
   });
   PR.on("figure-images-setting", () => { PR.hideBlockbar(); PR.rerenderKeepingPlace(); });
 
-  /* 当前阅读的块：视口上部 30% 那条线穿过的块 */
+  /* 当前阅读的块：视口上部 30% 那条线穿过的块（二分查找，避免长文档 O(N) 同步回流） */
   PR.readingLine = () => innerHeight * 0.3;
   PR.readingBlock = function () {
+    const paper = PR.$("#paper");
+    if (!paper) return "head";
+    const children = paper.children;
+    const len = children.length;
+    if (!len) return "head";
     const line = PR.readingLine();
-    let best = null;
-    for (const el of PR.$$("#paper > .blk, #paper > .paper-head")) {
-      if (el.getBoundingClientRect().top <= line) best = el; else break;
+    let lo = 0, hi = len - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (children[mid].getBoundingClientRect().top <= line) {
+        idx = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
     }
-    return best ? best.dataset.id : "head";
+    while (idx >= 0) {
+      const el = children[idx];
+      if (el.classList.contains("blk") || el.classList.contains("paper-head")) {
+        return el.dataset.id || "head";
+      }
+      idx--;
+    }
+    return "head";
   };
   PR.currentHeading = function () {
     const id = PR.readingBlock();
@@ -43,7 +61,7 @@
       lastBlock = id;
       const h = PR.blockById[PR.currentHeading()];
       PR.$(".bar-section").textContent = h ? (h.num ? h.num + " " : "") + PR.plain(PR.textFor(h.id) || h.zh) : "";
-      PR.syncPage(false);
+      if (!PR.isPanelDriving || !PR.isPanelDriving()) PR.syncPage(false);
     }
     PR.saveProgress();
   }, 120);

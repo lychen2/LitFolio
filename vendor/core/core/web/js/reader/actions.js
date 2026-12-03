@@ -5,15 +5,33 @@
   const S = PR.state;
   const blockHost = id => PR.webBlockHost?.(id) || document.getElementById("b-" + id);
   const rectOf = el => PR.webRect?.(el) || el.getBoundingClientRect();
-  // In Windows Electron a native text drag can hit a block while Chromium
-  // is unlocking its deferred layout. Keep selectable blocks laid out there.
+  // In Windows Electron and Linux WebKitGTK, `content-visibility: auto` on
+  // blocks causes partial-tile paint tearing and layout stalls during selection
+  // and highlight updates. Keep blocks stably laid out there.
   const ua = window.navigator?.userAgent || "";
-  const stableLayout = ua.includes("Windows") && ua.includes("Electron/");
+  const isWebKitGtk = /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua);
+  const stableLayout = (ua.includes("Windows") && ua.includes("Electron/")) || isWebKitGtk;
   if (stableLayout) document.documentElement.classList.add("stable-text-layout");
   let current = null;
+  let currentSentence = null;
   const bar = () => PR.$("#blockbar");
 
+  function selectedSentenceRow(id, sent) {
+    if (id == null || sent == null) return null;
+    const el = blockHost(id);
+    return el?.querySelector('.litfolio-sent-row[data-s="' + CSS.escape(String(sent)) + '"]') || null;
+  }
+
+  function selectedSentenceQuote(id) {
+    const row = selectedSentenceRow(id, currentSentence);
+    if (!row) return "";
+    const en = row.querySelector(":scope > .litfolio-snt-en");
+    const zh = row.querySelector(":scope > .litfolio-snt-zh");
+    return [en && PR.fullText(en).trim(), zh && PR.fullText(zh).trim()].filter(Boolean).join("\n");
+  }
+
   PR.currentBlock = () => current;
+  PR.currentSentence = () => currentSentence;
   PR.toggleEn = function (id, force) {
     const host = blockHost(id);
     if (!host) return;
@@ -31,9 +49,17 @@
       { k: "note", label: PR.t("笔记"), icon: "note", fn: () => PR.startNote({ anchor: id }) },
       { k: "question", label: PR.t("提问"), icon: "question", fn: () => PR.startNote({ anchor: id, kind: "question" }) },
     ];
-    if (PR.canChat() && PR.feature("chat")) list.push({ k: "chat", label: PR.chatOpen && PR.chatOpen() ? PR.t("引用到对话") : PR.t("问 AI"), icon: "sparkle", fn: () => PR.chatAsk({ anchor: id }) });
+    if (PR.canChat() && PR.feature("chat")) {
+      const sentQuote = selectedSentenceQuote(id);
+      list.push({
+        k: "chat",
+        label: PR.chatOpen && PR.chatOpen() ? PR.t("引用到对话") : PR.t("问 AI"),
+        icon: "sparkle",
+        fn: () => PR.chatAsk(sentQuote ? { anchor: id, quote: sentQuote } : { anchor: id }),
+      });
+    }
     if (hasEn && PR.feature("en")) list.push({ k: "en", label: (PR.originalFirst() && PR.prefs.mode !== "bi" ? PR.t("译文") : PR.t("原文")), icon: "en", fn: () => PR.toggleEn(id) });
-    if (keys.length && (S.paper.meta?.source_type !== "web" || b.web_runs?.length) && PR.feature("edit")) list.push({ k: "edit", label: PR.t("改译文"), icon: "edit", fn: () => { if (PR.originalFirst() && PR.prefs.mode !== "bi") PR.toggleEn(id, true); const zh = PR.$("#b-" + CSS.escape(id) + " .zh[data-key]"); zh && PR.editZh(zh); } });
+    if (keys.length && (S.paper.meta?.source_type !== "web" || b.web_runs?.length) && PR.feature("edit")) list.push({ k: "edit", label: PR.t("改译文"), icon: "edit", fn: () => { if (PR.originalFirst() && PR.prefs.mode !== "bi") PR.toggleEn(id, true); const target = PR.$("#b-" + CSS.escape(id) + " .litfolio-sentence-pair[data-key], #b-" + CSS.escape(id) + " .zh[data-key]"); target && PR.editZh(target, currentSentence != null ? Number(currentSentence) : undefined); } });
     if (b.page && S.paper.meta?.source_type !== "web" && PR.feature("pages")) list.push({ k: "page", label: PR.t("查看 PDF 第 {page} 页", { page: b.page }), icon: "page", fn: () => PR.openPage(b.page, id) });
     // 重译花 token、容易误点：默认关，开了也只放在“⋯”菜单里
     if (keys.length && (S.paper.meta?.source_type !== "web" || b.web_runs?.length) && PR.canAsk() && PR.feature("retranslate")) list.push({ k: "redo", label: PR.t("让模型重译这段…"), icon: "redo", menuOnly: true, fn: () => retranslate(id) });
@@ -43,12 +69,21 @@
 
   PR.setCurrent = function (id, opts) {
     PR.webClearCurrent?.();
-    PR.$$("#paper .blk.current").forEach((x) => x.classList.remove("current"));
+    PR.$$("#paper .blk.current").forEach((x) => x.classList.remove("current", "has-snt-current"));
+    PR.$$("#paper .litfolio-sent-row.snt-current").forEach((x) => x.classList.remove("snt-current"));
     current = id && PR.blockById[id] ? id : null;
+    currentSentence = current && opts && opts.sentence != null ? String(opts.sentence) : null;
     if (!current) { PR.hideBlockbar(); return; }
     const el = blockHost(current);
     el.classList.add("current");
-    if (opts && opts.scroll) PR.centerOn(el);  // J/K：放到屏幕中间
+    const sentRow = selectedSentenceRow(current, currentSentence);
+    if (sentRow) {
+      el.classList.add("has-snt-current");
+      sentRow.classList.add("snt-current");
+    } else {
+      currentSentence = null;
+    }
+    if (opts && opts.scroll) PR.centerOn(sentRow || el);  // J/K：放到屏幕中间
     if (!opts || opts.bar !== false) showBar();
     if (PR.syncPage && PR.$(".pv-follow input").checked) PR.syncPage(true);
   };
@@ -69,7 +104,7 @@
   }
   function placeBar() {
     if (!current || !bar().classList.contains("open")) return;
-    const el = blockHost(current);
+    const el = selectedSentenceRow(current, currentSentence) || blockHost(current);
     if (!el) return PR.hideBlockbar();
     const r = rectOf(el), w = bar().offsetWidth;
     const top = r.top - bar().offsetHeight - 6;
@@ -100,12 +135,20 @@
   }
   PR.showBlockMenu = blockMenu;
   function copyBlock(id, lang) {
+    const row = selectedSentenceRow(id, currentSentence);
+    if (row) {
+      const target = row.querySelector(lang === "en" ? ":scope > .litfolio-snt-en" : ":scope > .litfolio-snt-zh");
+      if (target) {
+        navigator.clipboard.writeText(PR.fullText(target).trim()).then(() => PR.toast(PR.t("已复制")));
+        return;
+      }
+    }
     const b = PR.blockById[id];
     const t = lang === "en" ? ([b.en, b.caption_en, b.image_en, ...(b.items || []).map((i) => i.en)].filter(Boolean).join("\n")) : PR.blockKeys(b).map(PR.textFor).join("\n");
     navigator.clipboard.writeText(PR.plain(t || (b.tex ? "$$" + b.tex + "$$" : ""))).then(() => PR.toast(PR.t("已复制")));
   }
 
-  /* 点击段落 = 设为当前段并出操作条；再点一次收起 */
+  /* 点击段落（或在逐句对照模式下点击单句）= 设为当前并出操作条；再点一次收起 */
   document.addEventListener("click", (e) => {
     if (e.target.closest("#blockbar, #selbar, #popover, .menu")) return;
     const blk = e.target.closest("#paper .blk");
@@ -113,14 +156,20 @@
       if (!blk && !e.target.closest("#margin, #notespanel, #pageview, .topbar")) PR.setCurrent(null);
       return;
     }
-    if (current === blk.dataset.id && bar().classList.contains("open")) PR.hideBlockbar();
-    else PR.setCurrent(blk.dataset.id);
+    const sentRow = e.target.closest(".litfolio-sent-row[data-s]");
+    const nextSent = sentRow ? sentRow.dataset.s : null;
+    if (current === blk.dataset.id && currentSentence === nextSent && bar().classList.contains("open")) {
+      PR.hideBlockbar();
+    } else {
+      PR.setCurrent(blk.dataset.id, { sentence: nextSent });
+    }
   });
   document.addEventListener("contextmenu", (e) => {
     const blk = e.target.closest("#paper .blk");
     if (!blk || getSelection().toString() || e.target.closest("textarea")) return;
     e.preventDefault();
-    PR.setCurrent(blk.dataset.id, { bar: false });
+    const sentRow = e.target.closest(".litfolio-sent-row[data-s]");
+    PR.setCurrent(blk.dataset.id, { bar: false, sentence: sentRow ? sentRow.dataset.s : null });
     blockMenu(blk.dataset.id, { x: e.clientX, y: e.clientY });
   });
 

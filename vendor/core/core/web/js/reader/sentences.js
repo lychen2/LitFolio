@@ -66,24 +66,39 @@
   };
 
   /* ---------- 原文 / 译文两个元素互相找 ---------- */
-  const isEnEl = (el) => el.classList.contains("en") || el.classList.contains("en-main");
+  const isEnEl = (el) => el.classList.contains("en") || el.classList.contains("en-main") || el.classList.contains("litfolio-snt-en");
   PR.isEnEl = isEnEl;
-  /* 原文元素对应的 .zh[data-key]（同一层的兄弟；只读原文没译的块，.zh 自己就是原文） */
+  /* 原文元素对应的 .zh[data-key]（或逐句对照的 .litfolio-sentence-pair[data-key]） */
   PR.zhOfEl = function (el) {
-    if (el.classList.contains("zh")) return el;
+    if (el.classList.contains("zh") || el.classList.contains("litfolio-sentence-pair")) return el;
+    const pair = el.closest?.(".litfolio-sentence-pair[data-key]");
+    if (pair) return pair;
     return Array.from(el.parentElement ? el.parentElement.children : []).find((n) => n.classList.contains("zh") && n.dataset.key) || null;
   };
   PR.enOfZh = function (zh) {
     if (!zh || zh.classList.contains("en-main")) return null;
+    if (zh.classList.contains("litfolio-sentence-pair")) return zh;
     return Array.from(zh.parentElement ? zh.parentElement.children : []).find((n) => n.classList.contains("en")) || null;
   };
-  /* 一条标注挂在哪个元素上：side 为 en 找原文，其余（旧标注没有 side）找译文 */
+  /* 一条标注挂在哪个元素（或元素数组）上：side 为 en 找原文，其余找译文 */
   PR.noteEl = function (zh, side) {
     if (!zh) return null;
+    if (zh.classList.contains("litfolio-sentence-pair")) {
+      const cls = side === "en" ? ".litfolio-snt-en" : ".litfolio-snt-zh";
+      const nodes = Array.from(zh.querySelectorAll(":scope > .litfolio-sent-row > " + cls));
+      return nodes.length ? nodes : null;
+    }
     if (side !== "en" || zh.classList.contains("en-main")) return zh;
     return PR.enOfZh(zh);
   };
-  const partner = (el) => (isEnEl(el) && !el.classList.contains("en-main") ? PR.zhOfEl(el) : el.classList.contains("zh") && !el.classList.contains("en-main") ? PR.enOfZh(el) : null);
+  const partner = (el) => {
+    const row = el.closest?.(".litfolio-sent-row");
+    if (row) {
+      const sibling = row.querySelector(isEnEl(el) ? ":scope > .litfolio-snt-zh" : ":scope > .litfolio-snt-en");
+      if (sibling) return sibling;
+    }
+    return (isEnEl(el) && !el.classList.contains("en-main") ? PR.zhOfEl(el) : el.classList.contains("zh") && !el.classList.contains("en-main") ? PR.enOfZh(el) : null);
+  };
 
   /* ---------- 标注同步到另一边 ---------- */
   const MIR = ["mir", "mir-para", "c-yellow", "c-green", "c-blue", "c-pink", "mir-q"];
@@ -96,14 +111,19 @@
     for (const n of PR.myNotes()) {
       if (!n.quote || !byNote[n.id]) continue;
       const bySrc = new Map();  // 跨段的划线每段各自同步到对应的那段
-      byNote[n.id].forEach((m) => { const src = m.closest(".zh, .en"); if (src) bySrc.set(src, (bySrc.get(src) || []).concat(m)); });
+      byNote[n.id].forEach((m) => { const src = m.closest(".litfolio-snt-en, .litfolio-snt-zh, .zh, .en"); if (src) bySrc.set(src, (bySrc.get(src) || []).concat(m)); });
       for (const [src, marks] of bySrc) {
         const other = partner(src);
         if (!other) continue;
-        const idx = new Set(marks.map((m) => m.closest(".snt")).filter(Boolean).map((sp) => sp.dataset.s));
-        const spans = idx.size ? PR.$$(":scope .snt", other).filter((sp) => idx.has(sp.dataset.s)) : [];
-        const targets = spans.length ? spans : [other];
-        const cls = [spans.length ? "mir" : "mir-para", "c-" + (n.color || "yellow")].concat(n.kind === "question" ? ["mir-q"] : []);
+        let targets;
+        if (src.matches(".litfolio-snt-en, .litfolio-snt-zh")) {
+          targets = [other];
+        } else {
+          const idx = new Set(marks.map((m) => m.closest(".snt")).filter(Boolean).map((sp) => sp.dataset.s));
+          const spans = idx.size ? PR.$$(":scope .snt", other).filter((sp) => idx.has(sp.dataset.s)) : [];
+          targets = spans.length ? spans : [other];
+        }
+        const cls = [targets[0]?.classList.contains("snt") ? "mir" : "mir-para", "c-" + (n.color || "yellow")].concat(n.kind === "question" ? ["mir-q"] : []);
         const tip = isEnEl(src) ? PR.t("对应原文里的标注") : PR.t("对应译文里的标注");
         // 同一处有几条标注时留第一条（按时间排在前面的），颜色不会叠在一起
         targets.filter((t) => !t.dataset.mirror).forEach((t) => { t.classList.add(...cls); t.dataset.mirror = n.id; t.title = tip; });
@@ -130,10 +150,19 @@
   let lit = [];
   document.addEventListener("mouseover", (e) => {
     const sp = e.target.closest && e.target.closest("#paper .snt");
-    const host = sp && sp.closest(".zh, .en");
-    const other = host && partner(host);
-    const pair = other && other.offsetParent ? PR.$$(":scope .snt", other).find((x) => x.dataset.s === sp.dataset.s) : null;
-    const next = pair ? [sp, pair] : [];
+    let next = [];
+    if (sp) {
+      const row = sp.closest(".litfolio-sent-row");
+      if (row) {
+        const pair = partner(sp);
+        next = pair ? [sp, pair] : [sp];
+      } else {
+        const host = sp.closest(".zh, .en");
+        const other = host && partner(host);
+        const pair = other && other.offsetParent ? PR.$$(":scope .snt", other).find((x) => x.dataset.s === sp.dataset.s) : null;
+        next = pair ? [sp, pair] : [];
+      }
+    }
     if (next[0] === lit[0]) return;
     lit.forEach((x) => x.classList.remove("pair"));
     lit = next;

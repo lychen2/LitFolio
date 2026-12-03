@@ -226,7 +226,16 @@ export function parseFeedItem(value: unknown, path = "FeedItem"): FeedItem {
     ),
     metadata_source: nullableStringField(obj, "metadata_source", path),
     metadata_checked_at: nullableNumberField(obj, "metadata_checked_at", path),
+    article_type: parseFeedArticleType(obj.article_type),
+    article_section: nullableStringField(obj, "article_section", path),
   };
+}
+
+function parseFeedArticleType(value: unknown): FeedItem["article_type"] {
+  if (value === "review" || value === "non_research" || value === "research") {
+    return value;
+  }
+  return "research";
 }
 
 export function parseArxivDraft(
@@ -291,8 +300,17 @@ function parseLlmProfile(value: unknown, path: string): LlmProfile {
   const obj = object(value, path);
   return {
     name: stringField(obj, "name", path),
-    base_url: stringField(obj, "base_url", path),
-    api_key: stringField(obj, "api_key", path),
+    provider: "provider" in obj
+      ? enumStringField(obj, "provider", path, new Set(["openai", "acp"])) as LlmProfile["provider"]
+      : "openai",
+    base_url: "base_url" in obj ? stringField(obj, "base_url", path) : "",
+    api_key: "api_key" in obj ? stringField(obj, "api_key", path) : "",
+    acp_command: "acp_command" in obj
+      ? nullableStringField(obj, "acp_command", path)
+      : null,
+    acp_args: "acp_args" in obj
+      ? stringArrayField(obj, "acp_args", path)
+      : [],
     chat_model: stringField(obj, "chat_model", path),
     embed_model: nullableStringField(obj, "embed_model", path),
     max_tokens: numberField(obj, "max_tokens", path),

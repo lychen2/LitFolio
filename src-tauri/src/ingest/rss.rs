@@ -8,6 +8,7 @@ use anyhow::{anyhow, Context, Result};
 use feed_rs::parser;
 use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
 
+use super::rss_filter::{classify_feed_entry, RawFeedTypeIndex};
 use crate::storage::feeds::NewFeedItem;
 
 #[derive(Debug, Default)]
@@ -77,6 +78,7 @@ pub async fn fetch_feed(
         .and_then(|h| h.to_str().ok())
         .map(str::to_string);
     let body = resp.bytes().await.context("read feed body")?;
+    let raw_type_index = RawFeedTypeIndex::parse_xml(&body);
     let parsed = parser::parse(&body[..]).with_context(|| format!("parse feed {url}"))?;
 
     let title = parsed.title.as_ref().map(|t| t.content.clone());
@@ -117,6 +119,25 @@ pub async fn fetch_feed(
                 .map(|p| p.name.clone())
                 .filter(|n| !n.is_empty())
                 .collect();
+            let categories: Vec<String> = e
+                .categories
+                .iter()
+                .filter_map(|cat| {
+                    cat.label
+                        .as_deref()
+                        .filter(|s| !s.trim().is_empty())
+                        .or_else(|| (!cat.term.trim().is_empty()).then_some(cat.term.as_str()))
+                        .map(str::to_string)
+                })
+                .collect();
+            let raw_sections = raw_type_index.lookup(&entry_id, link.as_deref(), &title);
+            let classified = classify_feed_entry(
+                &title,
+                link.as_deref(),
+                summary.as_deref(),
+                &categories,
+                &raw_sections,
+            );
             let published_at =
                 preferred_feed_timestamp(e.updated, e.published).map(|dt| dt.timestamp());
             NewFeedItem {
@@ -126,6 +147,8 @@ pub async fn fetch_feed(
                 summary,
                 authors,
                 published_at,
+                article_type: classified.article_type.as_str().to_string(),
+                article_section: classified.article_section,
             }
         })
         .filter(|i| !i.entry_id.is_empty())

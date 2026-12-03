@@ -51,6 +51,7 @@ export function CoreFrame({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const frame = useRef<HTMLIFrameElement>(null);
+  const lastThemePayload = useRef<string>("");
   const [syncError, setSyncError] = useState<string | null>(null);
   const session = useQuery({
     queryKey: ["readingServiceSession", paperId ?? null],
@@ -60,7 +61,7 @@ export function CoreFrame({
   });
   const url = session.data?.url;
 
-  const publishTheme = useCallback(() => {
+  const publishTheme = useCallback((force = false) => {
     if (!url) return;
     const root = document.documentElement;
     const styles = getComputedStyle(root);
@@ -68,10 +69,14 @@ export function CoreFrame({
     for (const name of THEME_VARS) {
       tokens[name] = styles.getPropertyValue(`--litera-${name}`).trim();
     }
-    frame.current?.contentWindow?.postMessage({
+    const payload = {
       source: "litfolio-host", type: "theme", theme: root.dataset.theme,
       colorScheme: styles.colorScheme, tokens,
-    }, new URL(url).origin);
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (!force && fingerprint === lastThemePayload.current) return;
+    lastThemePayload.current = fingerprint;
+    frame.current?.contentWindow?.postMessage(payload, new URL(url).origin);
   }, [url]);
 
   /**
@@ -89,9 +94,9 @@ export function CoreFrame({
 
   useEffect(() => {
     if (!url) return;
-    const observer = new MutationObserver(publishTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode", "style", "class"] });
-    publishTheme();
+    const observer = new MutationObserver(() => publishTheme(false));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mode", "style"] });
+    publishTheme(true);
     return () => observer.disconnect();
   }, [url, publishTheme]);
 
@@ -128,7 +133,7 @@ export function CoreFrame({
   }, [url]);
 
   const publishHostState = useCallback(() => {
-    publishTheme();
+    publishTheme(true);
     publishLocale();
     publishControls();
   }, [publishTheme, publishLocale, publishControls]);

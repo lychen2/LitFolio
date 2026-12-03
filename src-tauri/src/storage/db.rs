@@ -85,6 +85,8 @@ mod tests {
         assert_table(&pool, "paper_embeddings").await;
         assert_column(&pool, "feed_items", "metadata_json").await;
         assert_column(&pool, "feed_items", "metadata_checked_at").await;
+        assert_column(&pool, "feed_items", "article_type").await;
+        assert_column(&pool, "feed_items", "article_section").await;
         assert_column(&pool, "highlights", "explanation_text").await;
         assert_column(&pool, "highlights", "explanation_model").await;
         assert_trigger(&pool, "papers_ai").await;

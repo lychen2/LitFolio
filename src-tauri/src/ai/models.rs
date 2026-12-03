@@ -4,7 +4,7 @@
 use anyhow::{anyhow, Context, Result};
 use serde::Deserialize;
 
-use super::profile::LlmProfile;
+use super::profile::{LlmProfile, LlmProvider};
 
 #[derive(Debug, Deserialize)]
 struct ModelsResponse {
@@ -20,6 +20,9 @@ struct ModelEntry {
 /// Returns the list of model ids returned by /v1/models for this profile's base_url + key.
 /// Empty list is valid (a provider may return data: []).
 pub async fn list_models(client: &reqwest::Client, profile: &LlmProfile) -> Result<Vec<String>> {
+    if profile.provider == LlmProvider::Acp {
+        return super::acp::list_models(profile).await;
+    }
     let trimmed = profile.base_url.trim_end_matches('/');
     let url = format!("{trimmed}/models");
     let mut req = client.get(&url);
@@ -48,6 +51,11 @@ pub async fn pull_model(
     profile: &LlmProfile,
     model: &str,
 ) -> Result<String> {
+    if profile.provider == LlmProvider::Acp {
+        return Err(anyhow!(
+            "ACP 模式直接复用本机 CLI 登录态与云端模型，无需在本地下载模型权重。"
+        ));
+    }
     let trimmed = profile.base_url.trim_end_matches('/');
     let host_url = if let Some(stripped) = trimmed.strip_suffix("/v1") {
         stripped

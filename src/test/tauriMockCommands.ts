@@ -276,6 +276,8 @@ const commandFixtures = new Map<string, MockResolver>([
       metadata: null,
       metadata_source: null,
       metadata_checked_at: null,
+      article_type: "research",
+      article_section: null,
     }));
     return input.sort === "oldest" ? items.reverse() : items;
   }],
@@ -373,6 +375,7 @@ const commandFixtures = new Map<string, MockResolver>([
   ["llm_test", () => ({ ok: true, model: "mock-model", reply: "pong" })],
   ["llm_list_models", () => []],
   ["llm_pull_model", () => "Model pulled successfully"],
+  ["llm_acp_authenticate", () => "Authenticated via Login with ChatGPT"],
 ]);
 
 export const registeredMockCommands = [...commandFixtures.keys()].sort();

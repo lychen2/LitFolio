@@ -18,9 +18,12 @@
 .dock-tab { padding: 4px 5px 4px 9px; cursor: grab; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dock-tab:active { cursor: grabbing; }
 .dock-tab-close, .dock-add.btn { display: grid; flex: 0 0 auto; place-items: center; padding: 0; border-radius: 4px; }
-.dock-tab-close { width: 21px; height: 22px; color: var(--ink-2); }
+.dock-tab-close { width: 20px; height: 20px; color: var(--ink-3); opacity: .72; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
+.dock-tab-item:hover .dock-tab-close, .dock-tab-item.active .dock-tab-close { opacity: .9; }
+.dock-tab-close:hover { opacity: 1; }
 .dock-tab-close svg.i { width: 12px; height: 12px; }
-.dock-add.btn { width: 26px; height: 26px; color: var(--ink-2); }
+.dock-add.btn { width: 26px; height: 26px; color: var(--ink-2); transition: background-color 140ms ease, color 140ms ease; }
+.dock-add.btn svg.i { width: 14px; height: 14px; }
 .dock-tab-close:hover, .dock-add.btn:hover, .dock-add[aria-expanded="true"] { background: var(--accent-soft-2); color: var(--ink); }
 .dock-head button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dock-menu { position: fixed; inset: auto; margin: 0; padding: 0; border: 1px solid var(--rule);

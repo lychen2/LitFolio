@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="var(--kubai-line, #36445e)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M7.75 7.6a4.25 4.25 0 1 1 6.38 3.72c-1.55.91-2.13 1.86-2.13 3.68"/>
-  <path d="M12 19.5v.1"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="24" height="24"><path d="M1 8A7 7 0 1 1 15 8A7 7 0 1 1 1 8Z" fill="var(--kubai-solid-body, #acbfd7)"/><path d="M6 6.375A2 2 0 0 1 10 6.375A1 1 0 0 1 9 7.375A1 1 0 0 0 8 8.375" fill="none" stroke="var(--kubai-solid-accent, #495c7a)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.875 11.25A1.125 1.125 0 1 1 9.125 11.25A1.125 1.125 0 1 1 6.875 11.25Z" fill="var(--kubai-solid-accent, #495c7a)"/></svg>

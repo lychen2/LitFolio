@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Inbox, Spinner } from "@/components/icons";
 import { type FeedItem, type FeedWithCounts, type TranslationResult } from "@/lib/api";
+import type { DrawerTransitionOrigin } from "@/components/DetailDrawer";
+import { useFlipList } from "@/hooks/useFlipList";
 import { useT } from "@/i18n/I18nProvider";
 import { FeedItemDetailDrawer } from "./FeedItemDetailDrawer";
 import { FeedItemRow } from "./FeedItemRow";
@@ -17,7 +19,10 @@ export function ItemsList({
   const t = useT();
   const feedMap = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
   const [translations, setTranslations] = useState<Map<string, TranslationResult>>(new Map());
-  const [openItem, setOpenItem] = useState<FeedItem | null>(null);
+  const [openState, setOpenState] = useState<{ item: FeedItem; origin: DrawerTransitionOrigin | null } | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const orderKey = useMemo(() => items.map((it) => it.id).join("|"), [items]);
+  useFlipList(listRef, orderKey, { durationMs: 260 });
 
   function applyTranslation(itemId: string, result: TranslationResult) {
     setTranslations((m) => {
@@ -34,7 +39,7 @@ export function ItemsList({
   if (items.length === 0) return <EmptyItems filtered={filtered} />;
   return (
     <>
-      <ul className="divide-y divide-litera-line">
+      <ul ref={listRef} className="divide-y divide-litera-line">
         {items.map((it) => (
           <FeedItemRow
             key={it.id}
@@ -42,18 +47,19 @@ export function ItemsList({
             feedTitle={feedMap.get(it.feed_id)?.title ?? ""}
             impactFactor={feedMap.get(it.feed_id)?.impact_factor ?? null}
             translation={translations.get(it.id) ?? null}
-            onOpen={() => setOpenItem(it)}
+            onOpen={(origin) => setOpenState({ item: it, origin })}
             onTranslated={(result) => applyTranslation(it.id, result)}
           />
         ))}
       </ul>
-      {openItem && (
+      {openState && (
         <FeedItemDetailDrawer
-          item={openItem}
-          feedTitle={feedMap.get(openItem.feed_id)?.title ?? ""}
-          translation={translations.get(openItem.id) ?? null}
-          onTranslated={(result) => applyTranslation(openItem.id, result)}
-          onClose={() => setOpenItem(null)}
+          item={openState.item}
+          origin={openState.origin}
+          feedTitle={feedMap.get(openState.item.feed_id)?.title ?? ""}
+          translation={translations.get(openState.item.id) ?? null}
+          onTranslated={(result) => applyTranslation(openState.item.id, result)}
+          onClose={() => setOpenState(null)}
         />
       )}
     </>

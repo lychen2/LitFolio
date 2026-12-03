@@ -151,8 +151,16 @@ button > .kubai-text-glyph { pointer-events: none; }
   background: color-mix(in srgb, var(--hl) 22%, transparent);
   box-shadow: 0 0 0 2px var(--ul-yellow);
 }
-:root[data-litfolio-theme] body.pv-open .blk.pv-pair { background: var(--hl); box-shadow: none; }
-:root[data-litfolio-theme] body.pv-open .blk.pv-pair::before { background: var(--ul-yellow); }
+:root[data-litfolio-theme] body.pv-open .blk.pv-pair {
+  background: color-mix(in srgb, var(--hl) 20%, transparent);
+  box-shadow: none;
+}
+:root[data-litfolio-theme] body.pv-open .blk.pv-pair.has-snt-current {
+  background: transparent;
+}
+:root[data-litfolio-theme] body.pv-open .blk.pv-pair::before { background: var(--ul-yellow); opacity: .85; }
+html.stable-text-layout #paper .blk { contain: style; }
+#blockbar, .side-panel { transform: translateZ(0); }
 
 /* Theme selection lives in the host; an independent reader selector would be inert. */
 .theme-btn, .field:has(> #themeSel) { display: none; }
@@ -515,60 +523,74 @@ button > .kubai-text-glyph { pointer-events: none; }
   background: var(--litfolio-selected); color: var(--accent); border-color: var(--accent);
 }
 
-/* Visual sentence order keeps each language's DOM and annotation offsets intact. */
-body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair:has(> .zh > .snt):has(> .en > .snt) {
+/* Sentence-by-sentence bilingual view uses true DOM sentence-pair rows so
+   pointer selection follows visual order and single sentences can be focused. */
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair {
   display: flex;
   flex-direction: column;
-  reading-flow: flex-visual;
+  gap: var(--litfolio-space-2);
 }
-body.litfolio-sentence-view {
-  --litfolio-original-order: 1;
-  --litfolio-translation-order: 0;
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--litfolio-space-1) var(--litfolio-space-2);
+  margin-inline: calc(-1 * var(--litfolio-space-2));
+  border-radius: var(--litfolio-radius-md);
+  transition: background-color 160ms ease;
 }
-body.litfolio-sentence-view.original-first {
-  --litfolio-original-order: 0;
-  --litfolio-translation-order: 1;
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair:has(> .zh > .snt):has(> .en > .snt) > :is(.en, .zh) {
-  display: contents;
-  font-size: 1em;
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row.snt-current {
+  background: color-mix(in srgb, var(--hl) 32%, transparent);
+}
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row.snt-current::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: .35em;
+  bottom: .35em;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ul-yellow, var(--accent));
+}
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row > .snt {
+  display: block;
+  min-width: 0;
   line-height: var(--lh);
   color: var(--ink);
-}
-body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair > .en {
-  --litfolio-sentence-side: var(--litfolio-original-order);
-  font-family: var(--serif-en), var(--serif-zh);
-}
-body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair > .zh {
-  --litfolio-sentence-side: var(--litfolio-translation-order);
-}
-body.mode-bi.litfolio-sentence-view #paper .litfolio-sentence-pair:has(> .zh > .snt):has(> .en > .snt) > :is(.en, .zh) > .snt {
-  order: calc(2 * var(--litfolio-sentence-index) + var(--litfolio-sentence-side));
-  min-width: 0;
   overflow-wrap: anywhere;
 }
-body.mode-bi.litfolio-sentence-view:not(.original-first) #paper .litfolio-sentence-pair:has(> .zh > .snt) > .en > .snt,
-body.mode-bi.litfolio-sentence-view.original-first #paper .litfolio-sentence-pair:has(> .en > .snt) > .zh > .snt {
-  margin-bottom: var(--litfolio-space-3);
+body.mode-bi.litfolio-sentence-view #paper .litfolio-sent-row > .litfolio-snt-en {
+  font-family: var(--serif-en), var(--serif-zh);
+  text-align: left;
+  letter-spacing: 0;
+  hyphens: auto;
+  font-variant-numeric: lining-nums;
+}
+body.mode-bi.litfolio-sentence-view:not(.original-first) #paper .litfolio-sent-row > .litfolio-snt-en,
+body.mode-bi.litfolio-sentence-view.original-first #paper .litfolio-sent-row > .litfolio-snt-zh {
+  margin-top: var(--litfolio-space-1);
   padding-inline-start: var(--litfolio-space-3);
   border-inline-start: 2px solid var(--line);
   color: var(--ink-2);
   font-size: .92em;
 }
 
-#paper .litfolio-sentence-pair > .zh > .snt > textarea.editor {
+#paper .litfolio-sentence-pair .litfolio-snt-zh > textarea.editor {
   box-sizing: border-box;
+  width: 100%;
   padding: var(--litfolio-space-1) var(--litfolio-space-2);
   border-radius: var(--litfolio-radius-sm);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--rule-2);
 }
-#paper .litfolio-sentence-pair > .zh > .snt > textarea.editor:focus {
+#paper .litfolio-sentence-pair .litfolio-snt-zh > textarea.editor:focus {
   box-shadow: inset 0 0 0 1px var(--litera-focus, var(--accent));
 }
-#paper .litfolio-sentence-pair > .zh > .editor-bar {
-  order: calc(2 * var(--litfolio-sentence-index));
-  margin-bottom: var(--litfolio-space-3);
+#paper .litfolio-sentence-pair > .editor-bar {
+  margin-top: var(--litfolio-space-2);
 }
 
 @media (max-width: 1100px) {

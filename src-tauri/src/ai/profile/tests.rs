@@ -11,8 +11,11 @@ fn tmp_paths() -> (LibraryPaths, PathBuf) {
 fn sample_profile(name: &str) -> LlmProfile {
     LlmProfile {
         name: name.into(),
+        provider: LlmProvider::Openai,
         base_url: "https://api.openai.com/v1".into(),
         api_key: "sk-xxx".into(),
+        acp_command: None,
+        acp_args: Vec::new(),
         chat_model: "gpt-4o-mini".into(),
         embed_model: Some("text-embedding-3-small".into()),
         max_tokens: 1024,
@@ -46,6 +49,9 @@ fn roundtrip_persists_profile() {
 fn legacy_profile_defaults_to_auto_thinking() {
     let raw = r#"{"name":"legacy","base_url":"http://localhost:11434/v1","api_key":"","chat_model":"qwen3","embed_model":null}"#;
     let profile: LlmProfile = serde_json::from_str(raw).unwrap();
+    assert_eq!(profile.provider, LlmProvider::Openai);
+    assert_eq!(profile.acp_command, None);
+    assert!(profile.acp_args.is_empty());
     assert_eq!(profile.thinking_mode, ThinkingMode::Auto);
     assert_eq!(profile.thinking_format, ThinkingFormat::Auto);
     assert_eq!(profile.reasoning_effort, ReasoningEffort::Auto);
@@ -53,6 +59,42 @@ fn legacy_profile_defaults_to_auto_thinking() {
         &raw.replace("\"embed_model\":null", "\"thinking_mode\":\"invalid\"")
     )
     .is_err());
+}
+
+#[test]
+fn acp_profile_roundtrips_without_touching_keychain() {
+    let (paths, dir) = tmp_paths();
+    let raw = r#"{
+        "profiles": [{
+            "name": "Antigravity ACP",
+            "provider": "acp",
+            "acp_command": "agy",
+            "acp_args": ["acp"],
+            "chat_model": "gemini-4-neon-high",
+            "embed_model": null
+        }],
+        "active": "Antigravity ACP"
+    }"#;
+    std::fs::write(paths.config_file(), raw).unwrap();
+
+    crate::secret::set_fault_mode(crate::secret::FaultMode::SilentDropOnPut);
+    let mut loaded = load_config(&paths).unwrap();
+    assert_eq!(loaded.profiles.len(), 1);
+    assert_eq!(loaded.profiles[0].provider, LlmProvider::Acp);
+    assert_eq!(loaded.profiles[0].acp_command.as_deref(), Some("agy"));
+    assert_eq!(loaded.profiles[0].acp_args, vec!["acp"]);
+    assert!(loaded.profiles[0].api_key.is_empty());
+
+    loaded.profiles[0].api_key = "ignored-for-acp".into();
+    save_config(&paths, &loaded).unwrap();
+    crate::secret::set_fault_mode(crate::secret::FaultMode::None);
+
+    let reloaded = load_config(&paths).unwrap();
+    assert!(reloaded.profiles[0].api_key.is_empty());
+    assert_eq!(reloaded.profiles[0].provider, LlmProvider::Acp);
+    assert_eq!(reloaded.profiles[0].acp_command.as_deref(), Some("agy"));
+    assert_eq!(reloaded.profiles[0].acp_args, vec!["acp"]);
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]

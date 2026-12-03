@@ -6,6 +6,7 @@ import { PanelGroup, Panel, PanelResizeHandle } from "react-resizable-panels";
 import { libraryClient, type Paper } from "@/core/data";
 import { useI18n, useT } from "@/i18n/I18nProvider";
 import { useNarrowLayout } from "@/hooks/useNarrowLayout";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { cn } from "@/lib/cn";
 import type { TKey } from "@/i18n/dict";
 import { HighlightList } from "@/pages/reader/HighlightList";
@@ -351,6 +352,14 @@ function ExtrasPane({
   );
   const [highlightPage, setHighlightPage] = useState<number | null>(null);
   const highlightList = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const tabIndicatorRef = useSlidingIndicator(tabListRef, {
+    activeSelector: '[role="tab"][aria-selected="true"]',
+    activeKey: tab,
+    axis: "x",
+    durationMs: 210,
+    squash: 0.14,
+  });
   const highlightPages = useMemo(() => {
     const pages = new Map<number, { count: number; firstIndex: number }>();
     for (const [index, highlight] of (highlights.data ?? []).entries()) {
@@ -369,9 +378,14 @@ function ExtrasPane({
     if (row instanceof HTMLElement) row.focus();
   };
   return (
-    <div id="reader-extras" className="reader-workspace h-full flex flex-col bg-litera-paper/30">
+    <div id="reader-extras" className="reader-workspace litera-slide-in-right h-full flex flex-col bg-litera-paper/30">
       <div className="reader-panel-header">
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("reader.extrasTitle")}>
+        <div ref={tabListRef} className="relative flex flex-wrap items-center gap-1" role="tablist" aria-label={t("reader.extrasTitle")}>
+          <span
+            ref={tabIndicatorRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 z-0 rounded-[var(--litera-radius)] border border-litera-accent/60 bg-litera-accent/12 opacity-0"
+          />
           {tabs.map((entry) => (
             <button
               key={entry.id}
@@ -381,10 +395,10 @@ function ExtrasPane({
               title={t(entry.labelKey)}
               aria-label={t(entry.labelKey)}
               className={cn(
-                "inline-flex min-h-7 items-center gap-1 rounded-[var(--litera-radius)] border px-1.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-litera-focus",
+                "relative z-[1] inline-flex min-h-7 items-center gap-1 rounded-[var(--litera-radius)] border border-transparent px-1.5 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-litera-focus",
                 tab === entry.id
-                  ? "border-litera-accent/60 bg-litera-accent/12 text-litera-accent"
-                  : "border-transparent text-litera-mute hover:bg-litera-surface2 hover:text-litera-text",
+                  ? "text-litera-accent font-medium"
+                  : "text-litera-mute hover:bg-litera-surface2 hover:text-litera-text",
               )}
             >
               {entry.icon}

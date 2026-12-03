@@ -269,6 +269,7 @@ macro_rules! command_paths_config_sync_ai {
             commands::llm::llm_test,
             commands::llm::llm_list_models,
             commands::llm::llm_pull_model,
+            commands::llm::llm_acp_authenticate,
             commands::llm::ai_cancel_execution,
             commands::llm::ai_list_running_executions,
             commands::plugin_host::plugin_host_list,
