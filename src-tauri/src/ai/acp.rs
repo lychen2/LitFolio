@@ -6,14 +6,18 @@
 //! rejected by default so bounded host tasks cannot trigger arbitrary file writes
 //! or shell execution.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 use serde::Serialize;
 
-use super::client::{strip_think_tags, ChatMessage, ChatResponse};
+use super::client::{ChatMessage, ChatResponse};
 use super::profile::LlmProfile;
 
 #[cfg(not(target_os = "android"))]
+use super::client::strip_think_tags;
+#[cfg(not(target_os = "android"))]
 use super::profile::{ReasoningEffort, ThinkingMode};
+#[cfg(not(target_os = "android"))]
+use anyhow::Context;
 #[cfg(not(target_os = "android"))]
 use serde_json::{json, Value};
 #[cfg(not(target_os = "android"))]
@@ -73,6 +77,7 @@ pub(crate) struct AcpCompletion {
     pub(crate) model: String,
 }
 
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AcpAgentKind {
     Antigravity,
@@ -84,6 +89,7 @@ pub(crate) enum AcpAgentKind {
     Generic,
 }
 
+#[cfg(not(target_os = "android"))]
 impl AcpAgentKind {
     pub(crate) fn from_profile(profile: &LlmProfile) -> Self {
         let cmd = profile
@@ -148,6 +154,7 @@ impl AcpAgentKind {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub(crate) fn default_model_label(profile: &LlmProfile) -> &'static str {
     AcpAgentKind::from_profile(profile).default_model_label()
 }
