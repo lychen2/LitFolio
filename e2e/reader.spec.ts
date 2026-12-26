@@ -12,7 +12,7 @@ const SERVICE_ORIGIN = "http://127.0.0.1:9";
 
 const HOST_PAGE = `<!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><title>LitFolio</title></head>
+<head><meta charset="utf-8"><title>Lucid</title></head>
 <body>
 <h1 id="upstream">Upstream reader fixture</h1>
 <button id="extras">Extension panel</button>

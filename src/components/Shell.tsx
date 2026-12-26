@@ -67,7 +67,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const storageBytes = storage == null
     ? null
     : storage.papers_bytes + storage.notes_bytes + storage.attachments_bytes + storage.vectors_bytes + storage.database_bytes;
-  const navProps = { unseenCount, appVersion, storageBytes, showPinToggle: onReader, pinned, onTogglePin: togglePinned };
+  const navProps = {
+    unseenCount,
+    appVersion,
+    storageBytes,
+    showPinToggle: onReader,
+    pinned,
+    onTogglePin: togglePinned,
+    onOpenPalette: handlePaletteToggle,
+  };
 
   return (
     <>

@@ -160,7 +160,7 @@ export const en: Record<TKey, string> = {
   "projects.searchPapers": "Search library papers",
 
 
-  "onboarding.title": "Welcome to LitFolio",
+  "onboarding.title": "Welcome to Lucid",
   "onboarding.subtitle": "Complete these steps to start your research journey",
   "onboarding.step1": "Confirm library location",
   "onboarding.step1Desc": "Library at ~/Litera-Library/",
@@ -429,7 +429,7 @@ export const en: Record<TKey, string> = {
   "import.error.doiNotFound": "CrossRef could not find metadata for this DOI.",
   "import.error.doiCrossrefUnavailable": "CrossRef is temporarily unavailable. Try again later. Details: {detail}",
   "import.error.doiCrossrefRejected": "CrossRef rejected this DOI lookup. Details: {detail}",
-  "import.error.doiCrossrefMalformed": "CrossRef returned metadata Litera could not read. Try again later.",
+  "import.error.doiCrossrefMalformed": "CrossRef returned metadata Lucid could not read. Try again later.",
   "import.error.doiNetwork": "Could not reach CrossRef. Check the network and try again. Details: {detail}",
   "import.error.pdfMissing": "The selected PDF could not be found. Pick the file again.",
   "import.error.pdfNotFile": "The selected path is not a file. Pick a PDF file.",
@@ -833,7 +833,7 @@ export const en: Record<TKey, string> = {
   "reader.onboard.highlights":
     "The paper opens in the reading page in the main column, which owns layout, translation and in-page annotation.",
   "reader.onboard.pdf":
-    "Select or annotate text there, then use the LitFolio tools for anything the reading page hands back.",
+    "Select or annotate text there, then use the Lucid tools for anything the reading page hands back.",
   "reader.onboard.workspace":
     "The extension panel opens from the toolbar and holds reading card, highlights, terms, selection translation, earlier full-text translations and legacy PDF annotations.",
   "reader.onboard.shortcuts":
@@ -974,12 +974,16 @@ export const en: Record<TKey, string> = {
   "theme.fontDescription": "Choose the font family for the application interface.",
   "theme.fontRounded": "Soft Rounded",
   "theme.fontRoundedHint": "Cute and gentle rounded typography",
+  "theme.fontRoundedSample": "Aa Soft Sans",
   "theme.fontSystem": "System Sans",
   "theme.fontSystemHint": "Standard clean system sans-serif",
+  "theme.fontSystemSample": "Aa System Sans",
   "theme.fontSerif": "Elegant Serif",
   "theme.fontSerifHint": "Classic book-like serif styling",
+  "theme.fontSerifSample": "Aa Classic Serif",
   "theme.fontMono": "Geek Mono",
   "theme.fontMonoHint": "Monospaced technical font styling",
+  "theme.fontMonoSample": "Aa Code Mono",
 
   "theme.fontSizeTitle": "Interface font size",
   "theme.fontSizeDescription": "Scale global interface text and layout proportions.",
@@ -1071,9 +1075,9 @@ export const en: Record<TKey, string> = {
     "Fetch and install the latest version from GitHub Releases.",
   "update.check": "Check for updates",
   "update.checking": "Checking…",
-  "update.title": "LitFolio Update",
-  "update.available": "LitFolio {version} is available. Install it now?",
-  "update.installed": "LitFolio has been updated and will restart now.",
+  "update.title": "Lucid Update",
+  "update.available": "Lucid {version} is available. Install it now?",
+  "update.installed": "Lucid has been updated and will restart now.",
   "update.upToDate": "You're on the latest version.",
   "update.declined": "Update cancelled.",
   "update.unsupported": "Updates are only available in the desktop app.",
@@ -1104,7 +1108,7 @@ export const en: Record<TKey, string> = {
   "storage.total": "Total",
   "storage.loadFailed": "Failed to load storage stats: {message}",
   "core.libraryFrame": "Library",
-  "core.extensions": "LitFolio extensions",
+  "core.extensions": "Lucid extensions",
   "reader.reading.loading": "Opening reading service…",
   "reader.reading.failed": "Could not open the reading service",
   "reader.reading.frameTitle": "Paper reader",

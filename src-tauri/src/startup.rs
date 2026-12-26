@@ -144,7 +144,7 @@ async fn seed_manual_pdfs_if_empty(pool: &Pool, paths: &LibraryPaths, resource_d
         paths,
         resource_dir,
         "manual.pdf",
-        "LitFolio 用户手册 (中文版)",
+        "Lucid 用户手册 (中文版)",
     )
     .await;
     seed_manual_pdf(
@@ -152,7 +152,7 @@ async fn seed_manual_pdfs_if_empty(pool: &Pool, paths: &LibraryPaths, resource_d
         paths,
         resource_dir,
         "manual-en.pdf",
-        "LitFolio User Manual (English)",
+        "Lucid User Manual (English)",
     )
     .await;
 }
@@ -179,7 +179,7 @@ async fn seed_manual_pdf(
     let mut paper = imported.draft.into_paper();
     paper.id = paper_id;
     paper.title = title.to_owned();
-    paper.venue = Some("LitFolio".into());
+    paper.venue = Some("Lucid".into());
     paper.pdf_path = Some(imported.stored_path.display().to_string());
     paper.read_status = storage::ReadStatus::Read;
     paper.bibtex = Some(bibtex::generate_bibtex(&paper));
@@ -233,8 +233,8 @@ mod tests {
         assert_eq!(papers.len(), 2);
         let expected = std::fs::read(&fixture)?;
         for title in [
-            "LitFolio 用户手册 (中文版)",
-            "LitFolio User Manual (English)",
+            "Lucid 用户手册 (中文版)",
+            "Lucid User Manual (English)",
         ] {
             let paper = papers
                 .iter()

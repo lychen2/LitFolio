@@ -10,7 +10,7 @@ const READING_SERVICE_ORIGIN = "http://127.0.0.1:9";
 
 async function serveReadingService(page: Page) {
   await page.route(`${READING_SERVICE_ORIGIN}/**`, (route) =>
-    route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>LitFolio</title>" }),
+    route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>Lucid</title>" }),
   );
 }
 

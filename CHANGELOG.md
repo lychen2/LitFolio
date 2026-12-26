@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.0 (2026-12-26)
+
+### Changed
+
+- **Renamed the application from LitFolio to Lucid** across the desktop window title, metadata, installer configuration, bundled manual titles, UI copy, README, and release workflow name. Existing library paths (`~/Litera-Library/`), app identifier (`dev.litera.desktop`), local storage keys, and updater endpoints remain compatible.
+- **Redesigned the logo and desktop icons** with an editorial warm-paper bookplate monogram (`L` with a folded plum corner and spine bookmark ribbon) regenerated across all icon sizes (`32x32`, `128x128`, `128x128@2x`, `icon.png`, `icon.icns`, `icon.ico`).
+- **Frontend polish & performance**:
+  - Applied stored interface font family and font size before initial render to prevent startup FOUC.
+  - Added a discoverable sidebar quick-search button (`Ctrl+K` / `⌘K`) to open the command palette, made the brand lockup clickable to return to the library, and removed the color-blending filter so the new icon renders sharply across all themes and modes.
+  - Localized font sample previews in Settings and added Arrow/Home/End keyboard navigation to the font and font-size radio groups.
+  - Split React, Radix UI, and TanStack dependencies into dedicated vendor chunks for cleaner caching and smaller entry bundle overhead.
+
 ## v0.4.2 (2026-09-12)
 
 ### Added

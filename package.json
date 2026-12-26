@@ -1,9 +1,9 @@
 {
   "name": "litfolio-desktop",
   "private": true,
-  "version": "0.5.3",
+  "version": "0.6.0",
   "type": "module",
-  "description": "LitFolio — local-first literature management with LLM-powered summarization",
+  "description": "Lucid — local-first literature management with LLM-powered summarization",
   "scripts": {
     "dev": "VITE_LITFOLIO_PROFILE=all node scripts/generate-profile-registry.mjs && vite",
     "build": "node scripts/generate-profile-registry.mjs && tsc --noEmit && vite build",

@@ -1,12 +1,14 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { HardDrive, PanelLeftClose, PanelLeftOpen, Plus } from "@/components/icons";
+import { HardDrive, PanelLeftClose, PanelLeftOpen, Plus, Search } from "@/components/icons";
 import { clsx } from "clsx";
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useT } from "@/i18n/I18nProvider";
 import { visibleNavigation } from "@/lib/navigationRegistry";
 import { useEnabledPluginIds } from "@/host/PluginSlot";
 import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
 export function AppNav({
   unseenCount,
@@ -15,6 +17,7 @@ export function AppNav({
   showPinToggle,
   pinned,
   onTogglePin,
+  onOpenPalette,
 }: {
   unseenCount: number;
   appVersion: string | undefined;
@@ -22,10 +25,10 @@ export function AppNav({
   showPinToggle: boolean;
   pinned: boolean;
   onTogglePin: () => void;
+  onOpenPalette?: () => void;
 }) {
   const t = useT();
   const location = useLocation();
-  const logoTintId = useId();
   const navRef = useRef<HTMLElement>(null);
   const { data: enabled } = useEnabledPluginIds();
   const { items: navItems, groups } = visibleNavigation(enabled);
@@ -47,23 +50,22 @@ export function AppNav({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 px-2 mb-4">
-        <svg
-          viewBox="0 0 512 512"
-          role="img"
-          aria-label="LitFolio"
-          className="h-7 w-7 shrink-0 rounded-[var(--litera-radius-sm,6px)] shadow-sm"
+      <div className="mb-3 flex items-center gap-2 px-1.5">
+        <Link
+          to="/library"
+          className="group flex min-w-0 items-center gap-2.5 rounded-[var(--litera-radius)] py-0.5 pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-litera-focus"
+          aria-label="Lucid"
         >
-          <defs>
-            <filter id={logoTintId} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feFlood floodColor="var(--litera-accent)" result="themeAccent" />
-              <feBlend in="themeAccent" in2="SourceGraphic" mode="color" />
-              <feComposite in2="SourceAlpha" operator="in" />
-            </filter>
-          </defs>
-          <image href="/litera.svg" width="512" height="512" filter={`url(#${logoTintId})`} />
-        </svg>
-        <span className="nav-label litera-wordmark">LitFolio</span>
+          <img
+            src="/lucid.svg"
+            alt=""
+            width={28}
+            height={28}
+            draggable={false}
+            className="litera-brand-mark h-7 w-7 shrink-0 rounded-[7px]"
+          />
+          <span className="nav-label litera-wordmark">Lucid</span>
+        </Link>
         {showPinToggle && (
           <button
             onClick={onTogglePin}
@@ -76,6 +78,20 @@ export function AppNav({
           </button>
         )}
       </div>
+
+      {onOpenPalette && (
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="litera-quick-search mb-4 max-[900px]:mx-auto max-[900px]:h-9 max-[900px]:w-9 max-[900px]:justify-center max-[900px]:px-0"
+          title={`${t("palette.title")} (${IS_MAC ? "⌘K" : "Ctrl+K"})`}
+          aria-label={t("palette.title")}
+        >
+          <Search className="size-4 shrink-0 text-litera-mute" aria-hidden="true" />
+          <span className="nav-label min-w-0 flex-1 truncate text-left">{t("palette.title")}</span>
+          <kbd className="nav-label litera-kbd shrink-0">{IS_MAC ? "⌘K" : "Ctrl K"}</kbd>
+        </button>
+      )}
 
       <NavLink
         to="/import"

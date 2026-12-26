@@ -1,8 +1,8 @@
 [package]
 name = "litera"
-version = "0.5.3"
-description = "LitFolio — local-first literature management"
-authors = ["litfolio"]
+version = "0.6.0"
+description = "Lucid — local-first literature management"
+authors = ["lucid"]
 license = "GPL-3.0-or-later"
 edition = "2021"
 rust-version = "1.82"

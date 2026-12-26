@@ -1,4 +1,4 @@
-//! LitFolio backend entry. Wires plugins, state, and command handlers.
+//! Lucid backend entry. Wires plugins, state, and command handlers.
 #![cfg_attr(test, allow(dead_code))]
 
 mod ai;
@@ -118,12 +118,12 @@ pub fn run() {
                 Box::<dyn std::error::Error>::from(e)
             })?;
             app.manage(state);
-            tracing::info!("LitFolio backend booted");
+            tracing::info!("Lucid backend booted");
             Ok(())
         })
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| {
-            diagnostics::write_fatal(&format!("error while building litfolio: {e}"));
+            diagnostics::write_fatal(&format!("error while building lucid: {e}"));
             std::process::exit(1);
         });
     application.run(|app, event| {

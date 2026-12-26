@@ -623,7 +623,7 @@
     background-color: var(--litera-bg);
   }
 
-  /* Segmented list and raised selection, adapted to the LitFolio palette. */
+  /* Segmented list and raised selection, adapted to the Lucid palette. */
   .litera-tab-list {
     @apply relative inline-flex items-center border border-litera-border bg-litera-bg;
     --litera-inset: var(--litera-space-1);
@@ -706,16 +706,40 @@
 
   /* ---- App navigation ----------------------------------------------- */
   .litera-sidebar {
-    border-right: 1px solid var(--litera-border);
+    border-right: 1px solid color-mix(in srgb, var(--litera-border) 85%, transparent);
     background-color: var(--litera-sidebar);
+  }
+  .litera-brand-mark {
+    box-shadow: 0 1px 2px var(--litera-shadow-color), inset 0 0 0 1px color-mix(in srgb, var(--litera-text) 10%, transparent);
+    transition: transform 160ms var(--ease-continuous);
+  }
+  .group:hover > .litera-brand-mark {
+    transform: translateY(-0.5px);
   }
   .litera-wordmark {
     font-family: var(--litera-font-serif);
-    font-size: 1.125rem;
-    font-weight: 640;
-    letter-spacing: -0.02em;
+    font-size: 1.15rem;
+    font-weight: 660;
+    letter-spacing: -0.025em;
     line-height: 1;
     color: var(--litera-text);
+  }
+  .litera-quick-search {
+    @apply flex min-h-8 w-full items-center gap-2 px-2.5 text-xs text-litera-mute;
+    border: 1px solid color-mix(in srgb, var(--litera-border) 85%, transparent);
+    border-radius: var(--litera-radius);
+    background-color: color-mix(in srgb, var(--litera-bg) 42%, transparent);
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out-quart), border-color 140ms var(--ease-out-quart), color 140ms var(--ease-out-quart);
+  }
+  .litera-quick-search:hover {
+    border-color: var(--litera-border-strong);
+    background-color: color-mix(in srgb, var(--litera-bg) 70%, transparent);
+    color: var(--litera-text);
+  }
+  .litera-quick-search:focus-visible {
+    outline: 2px solid var(--litera-focus);
+    outline-offset: 1px;
   }
   .litera-nav-item {
     @apply relative z-[1] flex min-h-9 items-center gap-2 px-2 text-sm text-litera-mute;

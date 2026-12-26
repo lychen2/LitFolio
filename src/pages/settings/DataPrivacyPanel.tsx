@@ -55,7 +55,7 @@ export function DataPrivacyPanel() {
     setDiagnosticsExporting(true);
     try {
       const destPath = await save({
-        defaultPath: "litfolio-diagnostics.log",
+        defaultPath: "lucid-diagnostics.log",
         filters: [{ name: "Log", extensions: ["log", "txt"] }],
       });
       if (!destPath) return;

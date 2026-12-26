@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="public/litera.svg" alt="LitFolio logo" width="128" height="128" />
-  <h1>LitFolio</h1>
+  <img src="public/lucid.svg" alt="Lucid logo" width="128" height="128" />
+  <h1>Lucid</h1>
   <p><strong>追踪研究热点，专注论文阅读。</strong></p>
   <p>RSS 发现 · 文献关联 · 双语阅读 · 随文提问</p>
   <p>
@@ -17,7 +17,7 @@
   </p>
 </div>
 
-[![下载 LitFolio 宣传片](media/litfolio-intro.webp)](https://github.com/lychen2/LitFolio/raw/refs/heads/main/media/litfolio-intro.mp4)
+[![下载 Lucid 宣传片](media/litfolio-intro.webp)](https://github.com/lychen2/LitFolio/raw/refs/heads/main/media/litfolio-intro.mp4)
 
 [下载高清短片 · 41 秒，有声](https://github.com/lychen2/LitFolio/raw/refs/heads/main/media/litfolio-intro.mp4)
 
@@ -25,7 +25,7 @@
 
 ---
 
-在 LitFolio 里，你可以从 **RSS 订阅**发现一篇论文，沿着**文献关联图**追到它引用的研究，再打开**双语阅读**。遇到难懂的公式或论证，可以留在阅读器里，直接就这篇论文提问。论文和笔记保存在本机，在线发现使用外部数据源，翻译和问答使用你配置的模型。
+在 Lucid 里，你可以从 **RSS 订阅**发现一篇论文，沿着**文献关联图**追到它引用的研究，再打开**双语阅读**。遇到难懂的公式或论证，可以留在阅读器里，直接就这篇论文提问。论文和笔记保存在本机，在线发现使用外部数据源，翻译和问答使用你配置的模型。
 
 > Follow a paper from your RSS feed through its citations. Read the original alongside a translation and ask questions about the paper as you go. Your library stays on your device.
 
@@ -53,7 +53,7 @@
 
 ### 基础连接
 
-LitFolio 使用 **OpenAI-compatible Chat Completions API**。填写服务端的 Base URL、API Key 和实际可用的模型 ID；也可以使用「获取模型」按钮选择模型。Base URL 填写接口根路径，例如 `https://api.openai.com/v1`，无需再附加 `/chat/completions`。
+Lucid 使用 **OpenAI-compatible Chat Completions API**。填写服务端的 Base URL、API Key 和实际可用的模型 ID；也可以使用「获取模型」按钮选择模型。Base URL 填写接口根路径，例如 `https://api.openai.com/v1`，无需再附加 `/chat/completions`。
 
 | 服务 | Base URL 示例 | 配置提示 |
 | --- | --- | --- |

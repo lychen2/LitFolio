@@ -14,38 +14,63 @@ const FONTS: Array<{
   id: FontId;
   labelKey: "theme.fontRounded" | "theme.fontSystem" | "theme.fontSerif" | "theme.fontMono";
   hintKey: "theme.fontRoundedHint" | "theme.fontSystemHint" | "theme.fontSerifHint" | "theme.fontMonoHint";
-  sample: string;
+  sampleKey: "theme.fontRoundedSample" | "theme.fontSystemSample" | "theme.fontSerifSample" | "theme.fontMonoSample";
   sampleStyle: React.CSSProperties;
 }> = [
   {
     id: "rounded",
     labelKey: "theme.fontRounded",
     hintKey: "theme.fontRoundedHint",
-    sample: "Aa 柔和圆体",
+    sampleKey: "theme.fontRoundedSample",
     sampleStyle: { fontFamily: '"Quicksand", "Nunito", "PingFang SC", sans-serif' },
   },
   {
     id: "system",
     labelKey: "theme.fontSystem",
     hintKey: "theme.fontSystemHint",
-    sample: "Aa 系统默认",
+    sampleKey: "theme.fontSystemSample",
     sampleStyle: { fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
   },
   {
     id: "serif",
     labelKey: "theme.fontSerif",
     hintKey: "theme.fontSerifHint",
-    sample: "Aa 优雅衬线",
+    sampleKey: "theme.fontSerifSample",
     sampleStyle: { fontFamily: 'Georgia, Cambria, "Songti SC", serif' },
   },
   {
     id: "mono",
     labelKey: "theme.fontMono",
     hintKey: "theme.fontMonoHint",
-    sample: "Aa 极客等宽",
+    sampleKey: "theme.fontMonoSample",
     sampleStyle: { fontFamily: '"SFMono-Regular", "Cascadia Code", "JetBrains Mono", monospace' },
   },
 ];
+
+function handleRadioGroupKeyDown<T extends string>(
+  event: React.KeyboardEvent<HTMLButtonElement>,
+  options: readonly { id: T }[],
+  index: number,
+  onSelect: (id: T) => void,
+) {
+  const direction = event.key === "ArrowRight" || event.key === "ArrowDown"
+    ? 1
+    : event.key === "ArrowLeft" || event.key === "ArrowUp"
+      ? -1
+      : 0;
+  const targetIndex = event.key === "Home"
+    ? 0
+    : event.key === "End"
+      ? options.length - 1
+      : direction
+        ? (index + direction + options.length) % options.length
+        : index;
+  if (!direction && event.key !== "Home" && event.key !== "End") return;
+  event.preventDefault();
+  onSelect(options[targetIndex].id);
+  const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+  radios?.[targetIndex]?.focus();
+}
 
 const FONT_SIZES: Array<{
   id: FontSizeId;
@@ -83,25 +108,7 @@ export function ThemePicker() {
                 aria-checked={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTheme(option.id)}
-                onKeyDown={(event) => {
-                  const direction = event.key === "ArrowRight" || event.key === "ArrowDown"
-                    ? 1
-                    : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                      ? -1
-                      : 0;
-                  const targetIndex = event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? THEMES.length - 1
-                      : direction
-                        ? (index + direction + THEMES.length) % THEMES.length
-                        : index;
-                  if (!direction && event.key !== "Home" && event.key !== "End") return;
-                  event.preventDefault();
-                  setTheme(THEMES[targetIndex].id);
-                  const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-                  radios?.[targetIndex]?.focus();
-                }}
+                onKeyDown={(event) => handleRadioGroupKeyDown(event, THEMES, index, setTheme)}
                 className={
                   "grid min-h-[76px] grid-cols-[2.75rem_1fr] items-center gap-3 rounded-[var(--litera-radius)] border p-3 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected
@@ -134,7 +141,7 @@ export function ThemePicker() {
         </legend>
         <p className="max-w-2xl text-xs leading-relaxed text-litera-mute">{t("theme.fontDescription")}</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label={t("theme.fontTitle")}>
-          {FONTS.map((option) => {
+          {FONTS.map((option, index) => {
             const selected = font === option.id;
             return (
               <button
@@ -144,6 +151,7 @@ export function ThemePicker() {
                 aria-checked={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setFont(option.id)}
+                onKeyDown={(event) => handleRadioGroupKeyDown(event, FONTS, index, setFont)}
                 className={
                   "group flex flex-col justify-between rounded-[var(--litera-radius)] border p-3 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected
@@ -156,7 +164,7 @@ export function ThemePicker() {
                   {selected && <Check className="h-3.5 w-3.5 shrink-0 text-litera-accent" aria-hidden="true" />}
                 </div>
                 <div className="my-2 rounded bg-litera-paper/70 px-2 py-1 text-xs text-litera-text" style={option.sampleStyle}>
-                  {option.sample}
+                  {t(option.sampleKey)}
                 </div>
                 <span className="text-[11px] leading-snug text-litera-mute">{t(option.hintKey)}</span>
               </button>
@@ -173,7 +181,7 @@ export function ThemePicker() {
         </legend>
         <p className="max-w-2xl text-xs leading-relaxed text-litera-mute">{t("theme.fontSizeDescription")}</p>
         <div className="grid gap-2 grid-cols-2 sm:grid-cols-4" role="radiogroup" aria-label={t("theme.fontSizeTitle")}>
-          {FONT_SIZES.map((option) => {
+          {FONT_SIZES.map((option, index) => {
             const selected = fontSize === option.id;
             return (
               <button
@@ -183,6 +191,7 @@ export function ThemePicker() {
                 aria-checked={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setFontSize(option.id)}
+                onKeyDown={(event) => handleRadioGroupKeyDown(event, FONT_SIZES, index, setFontSize)}
                 className={
                   "group flex min-h-[56px] items-center justify-between rounded-[var(--litera-radius)] border px-3.5 py-2.5 text-left transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.985] " +
                   (selected

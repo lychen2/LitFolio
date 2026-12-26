@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Matte warm archival paper tile -->
+    <linearGradient id="lucid-paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F1" />
+      <stop offset="100%" stop-color="#EDE7DB" />
+    </linearGradient>
+    <linearGradient id="lucid-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#CFC8B8" stop-opacity="0.88" />
+    </linearGradient>
+  </defs>
+
+  <!-- Tactile rounded square tile matching standard desktop icon footprint -->
+  <rect x="20" y="20" width="472" height="472" rx="110" fill="url(#lucid-paper)" stroke="#D4CCC0" stroke-width="3.5" />
+  <rect x="23" y="23" width="466" height="466" rx="107" fill="none" stroke="url(#lucid-rim)" stroke-width="2" />
+
+  <!-- Swiss-editorial bookplate L: optically centered, equal 76px stroke weight -->
+  <g>
+    <!-- Vertical book spine -->
+    <rect x="148" y="108" width="76" height="296" rx="8" fill="#1C1A22" />
+    <!-- Subtle inner gutter notch hinting at a bound folio spine -->
+    <rect x="224" y="328" width="12" height="76" fill="#F1ECE1" />
+    <!-- Horizontal baseline sheet -->
+    <path d="M 236 328 H 322 L 368 374 V 396 A 8 8 0 0 1 360 404 H 236 Z" fill="#1C1A22" />
+    <!-- Folded page corner in Lucid's signature muted plum -->
+    <path d="M 322 328 H 360 A 8 8 0 0 1 368 336 V 374 Z" fill="#694D80" />
+    <!-- Hairline paper crease along the fold -->
+    <line x1="322" y1="328" x2="368" y2="374" stroke="#F1ECE1" stroke-width="3" />
+    <!-- Tiny crisp ink-cut bookmark notch at the top of the spine -->
+    <path d="M 196 108 H 214 V 150 L 205 142 L 196 150 Z" fill="#694D80" />
+  </g>
+</svg>
